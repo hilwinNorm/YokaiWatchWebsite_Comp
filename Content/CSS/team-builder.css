@@ -1,345 +1,595 @@
 /* =========================================================
-   Design Tokens
+   Team Builder — page layout
    ========================================================= */
 
 :root {
-	--button-height: auto;
-	--button-width: 200px;
-	
-	--input-width: 6ch;
-	
-	--wheel-height: 300px;
-	--medal-img-width: 70px;
-	
-	--wheel-offset-left: 55.5px;
-	--wheel-offset-top: 32px;
+    --team-wheel-size: 300px;
+    --team-medal-size: 70px;
+    --team-wheel-offset-left: 55.5px;
+    --team-wheel-offset-top: 32px;
+    --team-panel-gap: 1rem;
 }
-
-/* =========================================================
-   Base / Document
-   ========================================================= */
-
-h3 {
-	color: var(--side-buttons-color);
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-}
-	
-h4 {
-	color: var(--side-buttons-color);
-}
-
-main button {
-	height: var(--button-height);
-	width: var(--button-width);
-	
-	white-space: nowrap;
-}
-
-/* =========================================================
-   Global Layout Shell
-   ========================================================= */
 
 .team-builder-page {
     display: grid;
-
     grid-template-areas:
         "wheel slot-info"
         "options item-list";
-
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-
-    grid-template-rows: 1fr 2fr;
-
+    grid-template-columns: minmax(330px, 0.9fr) minmax(0, 1.6fr);
+    grid-template-rows: minmax(290px, 1fr) minmax(220px, 1fr);
+    gap: var(--team-panel-gap);
     height: calc(100dvh - var(--nav-height));
     min-height: 0;
+    justify-content: stretch;
+    align-content: stretch;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
 }
 
-.options-section {
-	display: flex;
-	/*align-content: center;*/
-	grid-area: options;
-	
-	padding: 10px;
-	
-	gap: 15px;
-}
-
-.options-section__container {
-	display: grid;
-	justify-items: center;
-	
-	gap: inherit;
+.team-builder-page button {
+    width: auto;
+    max-width: 100%;
+    white-space: nowrap;
 }
 
 /* =========================================================
-   Wheel
+   Wheel and rank counters
    ========================================================= */
-   
+
 .wheel-section {
-	grid-area: wheel;
-	
-	display: flex;
-	justify-content: center;
-	
-	height: auto;
+    grid-area: wheel;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.6rem;
+    min-width: 0;
+    min-height: 0;
 }
 
 .wheel-section__wheel {
-	position: relative;
-	
-	padding: 0 15px;
-}
-   
-.wheel-img {
-    height: var(--wheel-height);
     position: relative;
-	display: inline-block;
+    flex: 0 0 auto;
+    padding: 0 15px;
+    line-height: 0;
 }
 
-.state-display {
-	text-align: center;
+.wheel-img {
+    display: block;
+    position: relative;
+    height: var(--team-wheel-size);
+    width: auto;
 }
 
-.state-display::before {
-  content: "\200B"; /* Zero-width space */
+.wheel-medal-img {
+    position: absolute;
+    z-index: 1;
+    width: var(--team-medal-size);
+    height: auto;
+    cursor: pointer;
 }
-
-/*
-	--wheel-offset-left: 262.5px;
-	--wheel-offset-top: 30px;
-*/
 
 #Slot1 {
-	left: calc(var(--wheel-offset-left));
-    top: calc(var(--wheel-offset-top) + 42px);
+    left: var(--team-wheel-offset-left);
+    top: calc(var(--team-wheel-offset-top) + 42px);
 }
 
 #Slot2 {
-    left: calc(var(--wheel-offset-left) + 73.5px);
-    top: calc(var(--wheel-offset-top));	
+    left: calc(var(--team-wheel-offset-left) + 73.5px);
+    top: var(--team-wheel-offset-top);
 }
 
 #Slot3 {
-    left: calc(var(--wheel-offset-left) + 146.5px);
-    top: calc(var(--wheel-offset-top) + 42px);
+    left: calc(var(--team-wheel-offset-left) + 146.5px);
+    top: calc(var(--team-wheel-offset-top) + 42px);
 }
 
 #Slot4 {
-    left: calc(var(--wheel-offset-left) + 146.5px);
-    top: calc(var(--wheel-offset-top) + 122px);
+    left: calc(var(--team-wheel-offset-left) + 146.5px);
+    top: calc(var(--team-wheel-offset-top) + 122px);
 }
 
 #Slot5 {
-    left: calc(var(--wheel-offset-left) + 73.5px);
-    top: calc(var(--wheel-offset-top) + 165px);
+    left: calc(var(--team-wheel-offset-left) + 73.5px);
+    top: calc(var(--team-wheel-offset-top) + 165px);
 }
 
 #Slot6 {
-	left: calc(var(--wheel-offset-left));
-    top: calc(var(--wheel-offset-top) + 122px);
+    left: var(--team-wheel-offset-left);
+    top: calc(var(--team-wheel-offset-top) + 122px);
 }
 
 #choose-ring {
     position: absolute;
-	
-    width: calc(var(--medal-img-width) + 15px);
+    z-index: 2;
+    width: calc(var(--team-medal-size) + 15px);
     height: auto;
-	
     visibility: hidden;
-	pointer-events: none;
-}
-
-.wheel-medal-img {
-	width: var(--medal-img-width);
-	height: auto;
-	position: absolute;
-}
-
-.wheel-medal-slot {
-	position: absolute;
-	width: 48px;
+    pointer-events: none;
 }
 
 .current-rank-container {
-	display: grid;
-	height: fit-content;
+    display: grid;
+    align-content: start;
+    flex: 0 0 auto;
+    height: fit-content;
+    padding: 0.25rem;
 }
 
 .current-rank-container img {
-	width: 26px;
-	height: auto; 
+    display: block;
+    width: 26px;
+    height: auto;
 }
 
 /* =========================================================
-   Slot Info
+   Team controls
+   ========================================================= */
+
+.options-section {
+    grid-area: options;
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    min-width: 0;
+    min-height: 0;
+    gap: 1rem;
+    padding: 0.75rem;
+    border-radius: var(--radius-medium);
+}
+
+.options-section__container {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.options-section__container button {
+    min-width: 145px;
+    padding: 0.4rem 0.75rem;
+}
+
+#search-input {
+    width: min(250px, 100%);
+    min-width: 0;
+}
+
+.state-display {
+    min-height: 1.2em;
+    text-align: center;
+    font-weight: bold;
+}
+
+/* =========================================================
+   Selected Yo-kai information
    ========================================================= */
 
 #slot-info-section {
-	display: grid;
-	grid-template-areas: 
-		"header header header header"
-		"settings settings stats stats"
-		"equipment equipment stats stats";
-		
-	grid-area: slot-info;
-	
-	padding: 20px;
-	
-	width: auto;
-	height: auto;
-	
-	gap: 1vw;
-	
-	/*visibility: hidden;*/
-}
-
-#yokai-level {
-	width: var(--input-width);
+    grid-area: slot-info;
+    display: grid;
+    grid-template-areas:
+        "header header header"
+        "settings equipment stats";
+    grid-template-columns: minmax(130px, 0.8fr) minmax(130px, 0.8fr) minmax(230px, 1.4fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.8rem 1rem;
+    min-width: 0;
+    min-height: 0;
+    padding: 0.9rem;
+    border-radius: var(--radius-medium);
 }
 
 .slot-info-section__header {
-	grid-area: header;
-	
-	display: flex;
-	justify-content: space-around;
-	
-	height: 60px;
-}
-
-.slot-info-section__equipment-section {
-	display:grid; 
-	justify-items: center;
-	align-content: start;
-	
-	grid-area: equipment;
-}
-
-.slot-info-section__equipment-section button{
-	display: flex;
+    grid-area: header;
+    display: flex;
     align-items: center;
-    justify-content: center;
-	
-	height: 30px;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 56px;
 }
 
-.equipment-button-container {
-	display: grid;
-    justify-items: center;
-    align-items: center;
-    
-	gap: 1vw;
+.slot-info-section__header #yokai-img {
+    width: 54px;
+    height: auto;
+}
+
+.slot-info-section__header h3 {
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+}
+
+.slot-info-section__header #yokai-rank,
+.slot-info-section__header #yokai-tribe,
+.slot-info-section__header #yokai-alliance {
+    width: auto;
+    max-width: 46px;
+    max-height: 38px;
+    object-fit: contain;
 }
 
 .slot-info-section__settings {
-	grid-area: settings;
-	
+    grid-area: settings;
     display: grid;
-    justify-items: center;
-    align-items: center;
-	
-    gap: 1vw;
+    align-content: start;
+    justify-items: start;
+    gap: 0.75rem;
+    min-width: 0;
 }
 
-.slot-info-section__settings input {
-	width: var(--input-width);
+.slot-info-section__settings label {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+#yokai-level,
+.slot-info-section__settings select {
+    width: 6ch;
+    max-width: 100%;
+}
+
+.slot-info-section__equipment-section {
+    grid-area: equipment;
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.slot-info-section__equipment-section > p {
+    margin: 0;
+    font-weight: bold;
+}
+
+.equipment-button-container {
+    display: grid;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+.equip-slot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    padding: 0.25rem 0.5rem;
+    white-space: normal;
+}
+
+.equip-slot img {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    object-fit: contain;
+}
+
+.equip-slot span {
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
+.equip-slot[hidden] {
+    display: none !important;
 }
 
 .slot-info-section__stats {
-	grid-area: stats;
-	
-	display: flex;
-	justify-items: center;
-	
-	gap: 1vw;
-	
-	color: var(--side-buttons-color)
+    grid-area: stats;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    min-width: 0;
+    color: var(--side-buttons-color);
 }
 
-.stat-container {
-	display: grid;
-	grid-template-rows: repeat(6, 0.4fr);
-	justify-items: center;
-	
-	/*padding: 0 0.5vw;*/
-	margin: 0;
-	
-	flex: 1;
+#slot-info-section .stat-container {
+    display: grid;
+    grid-template-rows: repeat(6, minmax(1.5rem, auto));
+    justify-items: center;
+    align-content: start;
+    gap: 0.2rem;
+    min-width: 0;
+    margin: 0;
+}
+
+.stat-container__header {
+    margin: 0 0 0.25rem;
+    text-align: center;
+}
+
+.stat-field {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    width: 100%;
 }
 
 .stat-field input {
-	width: 50px;
+    width: 5ch;
+    min-width: 0;
 }
 
-.stat--hp::before {
-	content: "HP:";
-}
-
-.stat--str::before {
-	content: "STR:";
-}
-
-.stat--spr::before {
-	content: "SPR:";
-}
-
-.stat--def::before {
-	content: "DEF:";
-}
-
-.stat--spd::before {
-	content: "SPD:";
-}
-
-.equip-slot img{
-	height: inherit;
-}
+.stat--hp::before { content: "HP:"; }
+.stat--str::before { content: "STR:"; }
+.stat--spr::before { content: "SPR:"; }
+.stat--def::before { content: "DEF:"; }
+.stat--spd::before { content: "SPD:"; }
 
 /* =========================================================
-   Item List
+   Item list
    ========================================================= */
 
-
-.item-list {
+.team-builder-page .item-list {
     grid-area: item-list;
-
+	
+    display: grid;
+    align-content: start;
+    justify-items: stretch;
+	
+    gap: 0.6rem;
+	
+    min-width: 0;
     min-height: 0;
-
+	
+    height: 100%;
+    padding: 0.75rem;
+	
+    overflow-x: hidden;
     overflow-y: auto;
+	
+	border-radius: var(--radius-medium);
+}
+
+.team-builder-page .item-list__item {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 68px;
+    padding: 0.5rem 0.75rem;
+    margin: 0;
+    flex-wrap: nowrap;
+}
+
+.team-builder-page .item-list__item > img:first-child {
+    flex: 0 0 auto;
+    width: 48px;
+    height: auto;
+}
+
+.team-builder-page .item-list__item .div-name,
+.team-builder-page .item-list__item .info-name {
+    flex: 1 1 120px;
+    min-width: 80px;
+    overflow-wrap: anywhere;
+}
+
+.team-builder-page .item-list__item .div-desc {
+    flex: 2 1 180px;
+    min-width: 0;
+    white-space: pre-line;
+}
+
+.team-builder-page .item-list__item[hidden] {
+    display: none !important;
+}
+
+/* Yo-kai list cards created by SiteUI */
+.yokai-list-item.is-selectable {
+    cursor: pointer;
+}
+
+.yokai-list-item.is-selectable:hover,
+.yokai-list-item.is-selectable:focus-visible {
+    outline: 2px solid var(--side-buttons-color);
+    outline-offset: 1px;
+}
+
+.yokai-list-item__number {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.yokai-list-item__medal {
+    flex: 0 0 auto;
+    width: 48px;
+    height: auto;
+}
+
+.yokai-list-item__name {
+    flex: 1 1 100px;
+    min-width: 80px;
+    overflow-wrap: anywhere;
+}
+
+.yokai-list-item__badges {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex: 0 0 auto;
+}
+
+.yokai-list-item__badge {
+    width: auto;
+    max-width: 34px;
+    height: 28px;
+    object-fit: contain;
+}
+
+.yokai-list-item__alliance {
+    flex: 0 0 auto;
+    width: auto;
+    height: 28px;
+    object-fit: contain;
+}
+
+.yokai-list-item__tag {
+    padding: 0.2rem 0.45rem;
+    border: 1px solid currentColor;
+    border-radius: 0.5rem;
+    font-size: 0.85em;
+}
+
+.yokai-list-item__stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(44px, auto));
+    gap: 0.25rem;
+    flex: 0 1 auto;
+}
+
+.yokai-list-item__stat {
+    display: grid;
+    justify-items: center;
+    min-width: 0;
+}
+
+.yokai-list-item__description {
+    flex: 1 1 180px;
+    min-width: 0;
+    white-space: pre-line;
 }
 
 /* =========================================================
-   Alert Window
+   Options modal
    ========================================================= */
 
-#alert-window {
-	display: none;
-	align-items: flex-start;
-	justify-content: center;
-	
-	position: absolute;
-	
-	top: 50%;
-	left: 50%;
-	
-	margin-top: 50px;
-	width: 30vw;
-	height: 60vh;
-	
-	color: var(--side-buttons-color);
-	
-	transform: translate(-50%, -50%);
-	
-	z-index: 15;
-}
-   
-.alert-window__button {
-	position: relative;
+.alert-window {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgb(0 0 0 / 55%);
 }
 
-#alert-window__close-btn {
-	position: absolute;
-	right: 0;
-	top: 0;
+.alert-window[hidden] {
+    display: none !important;
+}
+
+.alert-window__dialog {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    width: min(380px, calc(100vw - 2rem));
+    padding: 3.25rem 1.5rem 1.5rem;
+    box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
+}
+
+.alert-window__dialog h2 {
+    margin: 0 0 0.25rem;
+    text-align: center;
+}
+
+.alert-window__button {
+    width: min(100%, 240px) !important;
+    min-height: 36px;
+}
+
+.alert-window__close {
+    position: absolute;
+    top: 0.65rem;
+    right: 0.65rem;
+    display: grid;
+    place-items: center;
+    width: 34px !important;
+    height: 34px !important;
+    padding: 0;
+    border: 1px solid var(--side-buttons-color);
+    border-radius: 50%;
+    font-size: 20px;
+    line-height: 1;
+}
+
+body.has-open-dialog {
+    overflow: hidden;
+}
+
+/* =========================================================
+   Responsive adjustments
+   ========================================================= */
+
+@media (max-width: 1100px) {
+    .team-builder-page {
+        grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.4fr);
+    }
+
+    #slot-info-section {
+        grid-template-columns: minmax(110px, 0.7fr) minmax(110px, 0.7fr) minmax(190px, 1.4fr);
+        gap: 0.6rem;
+        padding: 0.7rem;
+    }
+
+    .yokai-list-item__stats {
+        grid-template-columns: repeat(5, minmax(34px, auto));
+        font-size: 0.9em;
+    }
+}
+
+@media (max-width: 850px) {
+    .team-builder-page {
+        height: auto;
+        min-height: calc(100dvh - var(--nav-height));
+        grid-template-areas:
+            "wheel"
+            "options"
+            "slot-info"
+            "item-list";
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto minmax(320px, 60vh);
+    }
+
+    .wheel-section {
+        min-height: 320px;
+    }
+
+    .options-section {
+        flex-wrap: wrap;
+    }
+
+    #slot-info-section {
+        grid-template-areas:
+            "header header"
+            "settings equipment"
+            "stats stats";
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto auto auto;
+    }
+
+    .slot-info-section__stats {
+        min-height: 180px;
+    }
+}
+
+@media (max-width: 520px) {
+    .team-builder-page .item-list__item {
+        flex-wrap: wrap;
+    }
+
+    .team-builder-page .item-list__item .div-desc {
+        flex-basis: 100%;
+    }
+
+    .yokai-list-item__stats {
+        flex-basis: 100%;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    #slot-info-section {
+        grid-template-areas:
+            "header"
+            "settings"
+            "equipment"
+            "stats";
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

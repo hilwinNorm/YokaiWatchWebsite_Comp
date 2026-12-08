@@ -3,147 +3,131 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wiki</title>
-	<link rel="stylesheet" href="Content/CSS/main.css">
-	<link rel="stylesheet" href="Content/CSS/info-list-style.css">
-	<link rel="stylesheet" href="Content/CSS/team-builder.css">
-	<script defer src="Content/JS/main.js"></script>
-	
-	<script defer src='Content/JS/Databases/YokaiDatabase.js'></script>
-	<script defer src='Content/JS/Databases/SoulGemDatabase.js'></script>
-	<script defer src='Content/JS/Databases/EquipmentDatabase.js'></script>
-	<script defer src='Content/JS/Databases/AttitudeDatabase.js'></script>
-	<script defer src='Content/JS/Databases/YokaiAbilitiesDatabase.js'></script>
-	
-	<script defer src='Content/JS/team-builder.js'></script>
+    <title>Yo-kai Watch Team Builder</title>
+    <link rel="stylesheet" href="Content/CSS/main.css">
+    <link rel="stylesheet" href="Content/CSS/info-list-style.css">
+    <link rel="stylesheet" href="Content/CSS/team-builder.css">
+
+    <script defer src="Content/JS/main.js"></script>
+    <script defer src="Content/JS/Databases/YokaiDatabase.js"></script>
+    <script defer src="Content/JS/Databases/SoulGemDatabase.js"></script>
+    <script defer src="Content/JS/Databases/EquipmentDatabase.js"></script>
+    <script defer src="Content/JS/Databases/AttitudeDatabase.js"></script>
+    <script defer src="Content/JS/Databases/YokaiAbilitiesDatabase.js"></script>
+    <script defer src="Content/JS/ui-helpers.js"></script>
+    <script defer src="Content/JS/team-builder.js"></script>
 </head>
 <body>
-	
     <nav id="nav-tab"></nav>
-	
-	<div id="alert-window" class="transparent-background">
-		<button class="close-btn" id="alert-window__close-btn" onclick="closePopup()" class="button-menu-transfer">X</button>
-		<button class="alert-window__button" onclick="saveTeam()" style="margin-top: 40px; height: auto; width: auto;">Copy</button>
-		<button class="alert-window__button" onclick="loadTeam()" style="height: auto; width: auto;">Load</button>
-		<button class="alert-window__button" onclick="copyAsText()" style="height: auto; width: auto;">Copy as Text</button>
-		<button class="alert-window__button" onclick="copyAsImage()" style="height: auto; width: auto;">Copy as Image</button>
-	</div>
-	
-    <div class="wrapper">        
-		<aside class="side-bar" id="side_bar"></aside>
-		<main class="team-builder-page">
-			<div class="wheel-section">
-				<div class="current-rank-container transparent-background">
-					<img id="S_Rank1" src="Content/Graphics/S_RankUnincluded.png">
-					<img id="S_Rank2" src="Content/Graphics/S_RankUnincluded.png">
-					<img id="A_Rank1" src="Content/Graphics/A_RankUnincluded.png">
-					<img id="A_Rank2" src="Content/Graphics/A_RankUnincluded.png">
-				</div>
-				<div class="wheel-section__wheel">
-					<img class="wheel-img" src="Content/Graphics/Wheel.png" alt="Wheel">
-					<img id="Slot1" class="wheel-medal-img" data-index='0' onclick="selectWheelSlot(this)" src="Content/Graphics/YokaiMedals/252.webp" alt="1">
-					<img id="Slot2" class="wheel-medal-img" data-index='1' onclick="selectWheelSlot(this)" src="Content/Graphics/YokaiMedals/252.webp" alt="2">
-					<img id="Slot3" class="wheel-medal-img" data-index='2' onclick="selectWheelSlot(this)" src="Content/Graphics/YokaiMedals/252.webp" alt="3">
-					<img id="Slot4" class="wheel-medal-img" data-index='3' onclick="selectWheelSlot(this)" src="Content/Graphics/YokaiMedals/252.webp" alt="4">
-					<img id="Slot5" class="wheel-medal-img" data-index='4' onclick="selectWheelSlot(this)" src="Content/Graphics/YokaiMedals/252.webp" alt="5">
-					<img id="Slot6" class="wheel-medal-img" data-index='5' onclick="selectWheelSlot(this)" src="Content/Graphics/YokaiMedals/252.webp" alt="6">
-					<img id="choose-ring" src="Content/Graphics/ChosenYokai.png" alt="ChosenYokaiRing">
-				</div>
-			</div>
-			<div class="options-section filled-background">
-				<div class="options-section__container">	
-					<span class="state-display" id="state-display"></span>
-					<button onclick="activateMoveState()">Move Yo-kai</button>
-					<button onclick="editTeam()">Edit team</button>
-					<button onclick="showPopup()">More options</button>
-				</div>
-				<div class="options-section__container">
-					<input type="search" id="search-input" name="query" placeholder="Search...">
-					<button id="yokai-button">Yokai  <span class="icon icon-yokai"></span></button>
-					<button id="equipment-button">Equipment  <span class="icon icon-equipment"></span></button>
-					<button id="soulgem-button">Soul Gems  <span class="icon icon-soulgems"></span></button>
-				</div>
-			</div>
-			<div class="filled-background" id="slot-info-section">
-				<div id="slot-info-section__header" class="slot-info-section__header">
-						<img id="yokai-img">
-						<h3 id="yokai-title"></h3>
-						<img id="yokai-rank">
-						<img id="yokai-tribe">
-						<img id="yokai-alliance">
-				</div>
-				<div class="slot-info-section__settings">
-					<label>Attitude: <select id="yokai-attitude"></select></label>
-					<label>Level: <input id="yokai-level" type="number" placeholder="60"></label>
-					<button class="slot-info-section__button" onclick="clearEquipment()">Unequip Yo-kai</button>
-				</div>
-				<div class="slot-info-section__equipment-section">
-						<!--<img width="55px" height="auto" src="Content/Graphics/Equip_Image.png">
-						<div style="display: flex;">
-							<div id="equip-slot-1" style="position: relative; visibility: hidden;">
-								<img onclick="addEquipmentIntoSlot(this)" data-index="1" src="Content/Graphics/EquipmentSlot_Image.png" style="margin-left: 5px ;margin-right: 5px" width="80px" height="auto" alt="EquipmentSlot">
-								<img id="equipment-1" style="height: auto; pointer-events: none; position: absolute; top: 2px; left:7px; visibility: hidden;">
-							</div>
-							<div id="equip-slot-2" style="position: relative; visibility: hidden;">
-								<img onclick="addEquipmentIntoSlot(this)" data-index="2" src="Content/Graphics/EquipmentSlot_Image.png" style="margin-left: 5px ;margin-right: 5px" width="80px" height="auto" alt="EquipmentSlot">
-								<img id="equipment-2" style="height: auto; pointer-events: none; position: absolute; top: 2px; left:7px; visibility: hidden;">
-							</div>
-						</div>-->
-					<p>Equipment:</p>
-					<div class="equipment-button-container">
-						<button class="equip-slot" id="equip-1" onclick="addEquipmentIntoSlot(this)" data-index="1"><img id="equip-1__img"><span id="equip-1__text"></span></button>
-						<button class="equip-slot" id="equip-2" onclick="addEquipmentIntoSlot(this)" data-index="2"><img id="equip-2__img"><span id="equip-2__text"></span></button>
-					</div>
-				</div>
-				<div class="slot-info-section__stats">
-					<div class="stat-container">
-						<h3 class="stat-container__header">Stats</h3>
-						<p id="yokai-max-hp" class="stat--hp">0</p>
-						<p id="yokai-strength" class="stat--str">0</p>
-						<p id="yokai-spirit" class="stat--spr">0</p>
-						<p id="yokai-defense" class="stat--def">0</p>
-						<p id="yokai-speed" class="stat--spd">0</p>
-					</div>
-					<div class="stat-container">
-						<h3 class="stat-container__header">Gym</h3>
-						<label class="stat-field stat--hp">
-							<input disabled type="number" placeholder="HP" id="gym-hp">
-						</label>
-						<label class="stat-field stat--str">
-							<input type="number" value=0 placeholder="STR" id="gym-str" class="gym">
-						</label>
-						<label class="stat-field stat--spr">
-							<input type="number" value=0 placeholder="SPR" id="gym-spr" class="gym">
-						</label>
-						<label class="stat-field stat--def">
-							<input type="number" value=0 placeholder="DEF" id="gym-def" class="gym">
-						</label>
-						<label class="stat-field stat--spd">
-							<input type="number" value=0 placeholder="SPD" id="gym-spd" class="gym">
-						</label>
-					</div>
-					<div class="stat-container">
-						<h3 class="stat-container__header">IV</h3>
-						<label class="stat-field stat--hp">
-							<input type="number" value=16 placeholder="HP" id="iv-hp" class="iv">
-						</label>
-						<label class="stat-field stat--str">
-							<input type="number" value=8 placeholder="STR" id="iv-str" class="iv">
-						</label>
-						<label class="stat-field stat--spr">
-							<input type="number" value=8 placeholder="SPR" id="iv-spr" class="iv">
-						</label>
-						<label class="stat-field stat--def">
-							<input type="number" value=8 placeholder="DEF" id="iv-def" class="iv">
-						</label>
-						<label class="stat-field stat--spd">
-							<input type="number" value=8 placeholder="SPD" id="iv-spd" class="iv">
-						</label>
-					</div>
-				</div>
-			</div>
-			<div class="item-list filled-background" id="item-list"></div>
-		</main>
-	</div>
+
+    <div id="alert-window" class="alert-window" hidden aria-hidden="true">
+        <section class="alert-window__dialog transparent-background" role="dialog" aria-modal="true" aria-labelledby="alert-window__title">
+            <h2 id="alert-window__title">Team options</h2>
+            <button type="button" class="alert-window__close" id="alert-window__close-btn" onclick="closePopup()" aria-label="Close menu">×</button>
+            <button type="button" class="alert-window__button" onclick="saveTeam()">Copy team code</button>
+            <button type="button" class="alert-window__button" onclick="loadTeam()">Load team</button>
+            <button type="button" class="alert-window__button" onclick="copyAsText()">Copy as text</button>
+            <button type="button" class="alert-window__button" onclick="copyAsImage()">Copy wheel image</button>
+        </section>
+    </div>
+
+    <div class="wrapper">
+        <aside class="side-bar" id="side_bar"></aside>
+
+        <main class="team-builder-page">
+            <section class="wheel-section" aria-label="Team wheel">
+                <div class="current-rank-container transparent-background" aria-label="Team rank limits">
+                    <img id="S_Rank1" src="Content/Graphics/S_RankUnincluded.png" alt="S rank slot one available">
+                    <img id="S_Rank2" src="Content/Graphics/S_RankUnincluded.png" alt="S rank slot two available">
+                    <img id="A_Rank1" src="Content/Graphics/A_RankUnincluded.png" alt="A rank slot one available">
+                    <img id="A_Rank2" src="Content/Graphics/A_RankUnincluded.png" alt="A rank slot two available">
+                </div>
+
+                <div class="wheel-section__wheel">
+                    <img id="wheel-img" class="wheel-img" src="Content/Graphics/Wheel.png" alt="Team wheel">
+                    <img id="Slot1" class="wheel-medal-img" data-index="0" onclick="selectWheelSlot(this)" src="Content/Graphics/YokaiMedals/252.webp" alt="Team slot 1">
+                    <img id="Slot2" class="wheel-medal-img" data-index="1" onclick="selectWheelSlot(this)" src="Content/Graphics/YokaiMedals/252.webp" alt="Team slot 2">
+                    <img id="Slot3" class="wheel-medal-img" data-index="2" onclick="selectWheelSlot(this)" src="Content/Graphics/YokaiMedals/252.webp" alt="Team slot 3">
+                    <img id="Slot4" class="wheel-medal-img" data-index="3" onclick="selectWheelSlot(this)" src="Content/Graphics/YokaiMedals/252.webp" alt="Team slot 4">
+                    <img id="Slot5" class="wheel-medal-img" data-index="4" onclick="selectWheelSlot(this)" src="Content/Graphics/YokaiMedals/252.webp" alt="Team slot 5">
+                    <img id="Slot6" class="wheel-medal-img" data-index="5" onclick="selectWheelSlot(this)" src="Content/Graphics/YokaiMedals/252.webp" alt="Team slot 6">
+                    <img id="choose-ring" src="Content/Graphics/ChosenYokai.png" alt="Selected team slot">
+                </div>
+            </section>
+
+            <section class="options-section filled-background" aria-label="Team controls">
+                <div class="options-section__container">
+                    <span class="state-display" id="state-display" aria-live="polite"></span>
+                    <button type="button" onclick="activateMoveState()">Move Yo-kai</button>
+                    <button type="button" onclick="editTeam()">Edit team</button>
+                    <button type="button" onclick="showPopup()">More options</button>
+                </div>
+
+                <div class="options-section__container">
+                    <input type="search" id="search-input" name="query" placeholder="Search Yo-kai, tribe, rank..." aria-label="Search list">
+                    <button type="button" id="yokai-button">Yo-kai <span class="icon icon-yokai" aria-hidden="true"></span></button>
+                    <button type="button" id="equipment-button">Equipment <span class="icon icon-equipment" aria-hidden="true"></span></button>
+                    <button type="button" id="soulgem-button">Soul Gems <span class="icon icon-soulgems" aria-hidden="true"></span></button>
+                </div>
+            </section>
+
+            <section class="filled-background" id="slot-info-section" aria-label="Selected Yo-kai details">
+                <div id="slot-info-section__header" class="slot-info-section__header">
+                    <img id="yokai-img" alt="">
+                    <h3 id="yokai-title">Select a team slot</h3>
+                    <img id="yokai-rank" alt="">
+                    <img id="yokai-tribe" alt="">
+                    <img id="yokai-alliance" alt="">
+                </div>
+
+                <div class="slot-info-section__settings">
+                    <label>Attitude: <select id="yokai-attitude"></select></label>
+                    <label>Level: <input id="yokai-level" type="number" min="1" max="99" value="60" placeholder="60"></label>
+                    <button type="button" class="slot-info-section__button" onclick="clearEquipment()">Unequip Yo-kai</button>
+                </div>
+
+                <div class="slot-info-section__equipment-section">
+                    <p>Equipment:</p>
+                    <div class="equipment-button-container">
+                        <button type="button" class="equip-slot" id="equip-1" onclick="addEquipmentIntoSlot(this)" data-index="1">
+                            <img id="equip-1__img" alt=""><span id="equip-1__text">Empty</span>
+                        </button>
+                        <button type="button" class="equip-slot" id="equip-2" onclick="addEquipmentIntoSlot(this)" data-index="2">
+                            <img id="equip-2__img" alt=""><span id="equip-2__text">Empty</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="slot-info-section__stats">
+                    <div class="stat-container">
+                        <h3 class="stat-container__header">Stats</h3>
+                        <p id="yokai-max-hp" class="stat--hp">0</p>
+                        <p id="yokai-strength" class="stat--str">0</p>
+                        <p id="yokai-spirit" class="stat--spr">0</p>
+                        <p id="yokai-defense" class="stat--def">0</p>
+                        <p id="yokai-speed" class="stat--spd">0</p>
+                    </div>
+                    <div class="stat-container">
+                        <h3 class="stat-container__header">Gym</h3>
+                        <label class="stat-field stat--hp"><input disabled type="number" placeholder="HP" id="gym-hp"></label>
+                        <label class="stat-field stat--str"><input type="number" min="0" max="5" value="0" placeholder="STR" id="gym-str" class="gym"></label>
+                        <label class="stat-field stat--spr"><input type="number" min="0" max="5" value="0" placeholder="SPR" id="gym-spr" class="gym"></label>
+                        <label class="stat-field stat--def"><input type="number" min="0" max="5" value="0" placeholder="DEF" id="gym-def" class="gym"></label>
+                        <label class="stat-field stat--spd"><input type="number" min="0" max="5" value="0" placeholder="SPD" id="gym-spd" class="gym"></label>
+                    </div>
+                    <div class="stat-container">
+                        <h3 class="stat-container__header">IV</h3>
+                        <label class="stat-field stat--hp"><input type="number" value="16" placeholder="HP" id="iv-hp" class="iv"></label>
+                        <label class="stat-field stat--str"><input type="number" value="8" placeholder="STR" id="iv-str" class="iv"></label>
+                        <label class="stat-field stat--spr"><input type="number" value="8" placeholder="SPR" id="iv-spr" class="iv"></label>
+                        <label class="stat-field stat--def"><input type="number" value="8" placeholder="DEF" id="iv-def" class="iv"></label>
+                        <label class="stat-field stat--spd"><input type="number" value="8" placeholder="SPD" id="iv-spd" class="iv"></label>
+                    </div>
+                </div>
+            </section>
+
+            <section class="item-list filled-background" id="item-list" aria-label="Yo-kai and item list"></section>
+        </main>
+    </div>
 </body>
 </html>
