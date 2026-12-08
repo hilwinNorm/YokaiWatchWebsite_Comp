@@ -1,998 +1,939 @@
+"use strict";
 
-function calculateStats({ yokaiData, lvl = 60, ivHp = 16, ivStr = 8, ivSpr = 8, ivDef = 8, ivSpd = 8,
-                          gymStr = 0, gymSpr = 0, gymDef = 0, gymSpd = 0,
-                          evHp = 0, evStr = 0, evSpr = 0, evDef = 0, evSpd = 0 }) {
-	//console.debug( yokaiData, lvl, ivHp, ivStr, ivSpr, ivDef, ivSpd, gymStr, gymSpr, gymDef, gymSpd, evHp, evStr, evSpr, evDef, evSpd);
-    let parsedLvl = parseInt(lvl, 10);
-    if (isNaN(parsedLvl) || parsedLvl > 99 || parsedLvl < 0) parsedLvl = 60;
-    const lvlFactor = (parsedLvl - 1) / 98;
+/* =========================================================
+   Configuration and data
+   ========================================================= */
 
-    const baseHp = yokaiData.baseA_HP + (yokaiData.baseB_HP - yokaiData.baseA_HP + (+ivHp))
-        * lvlFactor + (evHp * 1.3 * (1 + parsedLvl / 198));
+const pathMedal = "Content/Graphics/YokaiMedals/";
+const pathEquipment = "Content/Graphics/ItemIcons/";
+const DEFAULT_MEDAL = `${pathMedal}252.webp`;
 
-    const baseStr = yokaiData.baseA_Strength + (yokaiData.baseB_Strength - yokaiData.baseA_Strength + (+ivStr))
-        * lvlFactor + (evStr * 1.3 * (1 + parsedLvl / 198)) + ((+gymStr) * 5);
+const tribeList = [
+    "None", "Brave", "Mysterious", "Tough", "Charming",
+    "Heartful", "Shady", "Eerie", "Slippery", "Wicked"
+];
 
-    const baseSpr = yokaiData.baseA_Spirit + (yokaiData.baseB_Spirit - yokaiData.baseA_Spirit + (+ivSpr))
-        * lvlFactor + (evSpr * 1.3 * (1 + parsedLvl / 198)) + ((+gymSpr) * 5);
+const rankList = ["E", "D", "C", "B", "A", "S"];
+
+const skillTextConfig = new Set([
+    0x1880DCDC,
+    0x81898D66,
+    0x68EA2853,
+    0xF68EBDF0
+]);
+
+const state = {
+    slots: Array.from({ length: 6 }, () => createDefaultSlot()),
+    equipment: Array.from({ length: 6 }, () => ({ slot1: null, slot2: null })),
+    selected: {
+        wheelSlot: null,
+        yokaiId: null,
+        equipmentId: null
+    },
+    editingSlots: false,
+    slotMoveState: 0,
+    rankCounter: { S: 0, A: 0 }
+};
+
+const alertWindow = $("alert-window");
+
+function createDefaultSlot() {
+    return {
+        attitude: 0,
+        ivs: { hp: 16, str: 8, spr: 8, def: 8, spd: 8 },
+        gym: { str: 0, spr: 0, def: 0, spd: 0 },
+        level: 60,
+        yokaiId: null
+    };
+}
+
+function getAttitudes() {
+    return typeof attiduteDatabase !== "undefined" ? attiduteDatabase : [];
+}
+
+function getAbilityDatabase() {
+    return typeof abilitiesDatabase !== "undefined" ? abilitiesDatabase : {};
+}
+
+function getMedalPath(yokai) {
+    if (!yokai) return DEFAULT_MEDAL;
+    const medalIndex = Number(yokai.MedalPosX) + Number(yokai.MedalPosY) * 23;
+    return `${pathMedal}${String(medalIndex).padStart(3, "0")}.webp`;
+}
+
+function getEquipmentRecord(id) {
+    if (!id) return null;
+    return equipmentDatabase[id] || soulgemDatabase[id] || null;
+}
+
+function getEquipmentText(item) {
+    if (!item) return "";
+    return item.InventorySort == 40 ? `${item.NounText} Soul` : item.NounText;
+}
+
+function getEquipmentIconPath(item) {
+    if (!item) return "";
+    const iconIndex = Number(item.IconPosX) + Number(item.IconPosY) * 16 + 1;
+    return `${pathEquipment}item_${String(iconIndex).padStart(3, "0")}.xi.00.png`;
+}
+
+function setBuffText(effect) {
+    if (!effect) return "";
+    const effectId = Number.parseInt(effect.EffectID, 16);
+    return skillTextConfig.has(effectId) ? ` +${effect.C10}` : "";
+}
+
+/* =========================================================
+   Yo-kai stats
+   ========================================================= */
+
+function calculateStats({
+    yokaiData,
+    lvl = 60,
+    ivHp = 16,
+    ivStr = 8,
+    ivSpr = 8,
+    ivDef = 8,
+    ivSpd = 8,
+    gymStr = 0,
+    gymSpr = 0,
+    gymDef = 0,
+    gymSpd = 0,
+    evHp = 0,
+    evStr = 0,
+    evSpr = 0,
+    evDef = 0,
+    evSpd = 0
+}) {
+    if (!yokaiData) throw new TypeError("calculateStats requires yokaiData.");
+
+    let parsedLevel = Number.parseInt(lvl, 10);
+    if (!Number.isFinite(parsedLevel) || parsedLevel < 1 || parsedLevel > 99) parsedLevel = 60;
+
+    const levelFactor = (parsedLevel - 1) / 98;
+    const evFactor = 1 + parsedLevel / 198;
+
+    const baseHp = yokaiData.baseA_HP
+        + (yokaiData.baseB_HP - yokaiData.baseA_HP + Number(ivHp)) * levelFactor
+        + Number(evHp) * 1.3 * evFactor;
+
+    const baseStr = yokaiData.baseA_Strength
+        + (yokaiData.baseB_Strength - yokaiData.baseA_Strength + Number(ivStr)) * levelFactor
+        + Number(evStr) * 1.3 * evFactor
+        + Number(gymStr) * 5;
+
+    const baseSpr = yokaiData.baseA_Spirit
+        + (yokaiData.baseB_Spirit - yokaiData.baseA_Spirit + Number(ivSpr)) * levelFactor
+        + Number(evSpr) * 1.3 * evFactor
+        + Number(gymSpr) * 5;
 
     const baseDef = yokaiData.baseA_Defense
-        + (yokaiData.baseB_Defense - yokaiData.baseA_Defense + (+ivDef))
-        * lvlFactor + (evDef * 1.3 * (1 + parsedLvl / 198)) + ((+gymDef) * 5) - ((+gymStr) * 2) - ((+gymSpd) * 2);
+        + (yokaiData.baseB_Defense - yokaiData.baseA_Defense + Number(ivDef)) * levelFactor
+        + Number(evDef) * 1.3 * evFactor
+        + Number(gymDef) * 5
+        - Number(gymStr) * 2
+        - Number(gymSpd) * 2;
 
     const baseSpd = yokaiData.baseA_Speed
-        + (yokaiData.baseB_Speed - yokaiData.baseA_Speed + (+ivSpd))
-        * lvlFactor + (evSpd * 1.3 * (1 + parsedLvl / 198)) + ((+gymSpd) * 5) - ((+gymSpr) * 2) - ((+gymDef) * 2);
+        + (yokaiData.baseB_Speed - yokaiData.baseA_Speed + Number(ivSpd)) * levelFactor
+        + Number(evSpd) * 1.3 * evFactor
+        + Number(gymSpd) * 5
+        - Number(gymSpr) * 2
+        - Number(gymDef) * 2;
 
     return { baseHp, baseStr, baseSpr, baseDef, baseSpd };
 }
 
-const setEquipmentText = data => data.InventorySort == 40 ? data.NounText + " Soul" : data.NounText;
-
-// Config:
-
-const queryString = window.location.search;
-
-const urlParams = new URLSearchParams(queryString);
-
-const pathDatabase = "Content/JS/databases/";
-
-const pathMedal = "Content/Graphics/YokaiMedals/";
-
-const pathArtwork = "Content/Graphics/Artwork/";
-
-const pathEquipment = "Content/Graphics/ItemIcons/";
-
-const tribeList = [
-	"None",
-    "Brave",
-    "Mysterious",
-    "Tough",
-    "Charming",
-    "Heartful",
-    "Shady",
-    "Eerie",
-    "Slippery",
-    "Wicked"
-];
-
-const rankList = [
-	'E',
-	'D',
-	'C',
-	'B',
-	'A',
-	'S'
-];
-
-const skillTextConfig=[
-	0x1880DCDC,
-	0x81898D66,
-	0x68EA2853,
-	0xF68EBDF0
-];
-
-function setBuffText(effect) {
-	//console.debug(skillTextConfig.includes(parseInt(effect.EffectID, 16)),  effect.EffectID);
-	if (!skillTextConfig.includes(parseInt(effect.EffectID, 16))) return '';
-	return ` +${effect.C10}`;
-}
-
-const colorCodes = {
-    '0-59'     : 'red',
-    '60-89'    : 'orange',
-    '90-105'   : 'yellow',
-	'106-129'  : 'yellowgreen',
-	'130-159'  : 'lightgreen',
-	'160-200'  : 'green',
-	'201-999'  : 'darkgreen'
-};
-  
-// Helper Functions
- 
-const between = (x,min,max) => (x >= min && x <= max);
-
-//const $ = id => document.getElementById(id);
-
-//
-
-const state = {
-	slots:[
-		{ attitude: 0, ivs: { hp: 16, str: 8, spr: 8, def: 8, spd: 8 }, gym: { str: 0, spr: 0, def: 0, spd: 0 }, level: 60, yokaiId: null },
-		{ attitude: 0, ivs: { hp: 16, str: 8, spr: 8, def: 8, spd: 8 }, gym: { str: 0, spr: 0, def: 0, spd: 0 }, level: 60, yokaiId: null },
-		{ attitude: 0, ivs: { hp: 16, str: 8, spr: 8, def: 8, spd: 8 }, gym: { str: 0, spr: 0, def: 0, spd: 0 }, level: 60, yokaiId: null },
-		{ attitude: 0, ivs: { hp: 16, str: 8, spr: 8, def: 8, spd: 8 }, gym: { str: 0, spr: 0, def: 0, spd: 0 }, level: 60, yokaiId: null },
-		{ attitude: 0, ivs: { hp: 16, str: 8, spr: 8, def: 8, spd: 8 }, gym: { str: 0, spr: 0, def: 0, spd: 0 }, level: 60, yokaiId: null },
-		{ attitude: 0, ivs: { hp: 16, str: 8, spr: 8, def: 8, spd: 8 }, gym: { str: 0, spr: 0, def: 0, spd: 0 }, level: 60, yokaiId: null }
-	],
-	equipment:[
-		{ slot1: null, slot2: null },
-		{ slot1: null, slot2: null },
-		{ slot1: null, slot2: null },
-		{ slot1: null, slot2: null },
-		{ slot1: null, slot2: null },
-		{ slot1: null, slot2: null }
-	],
-	selected: { // Selected Element Params
-		wheelSlot: null,
-		yokaiId: null,
-		equipmentId: null,
-	},
-	editingSlots: false,
-	slotMoveState: 0,
-	rankCounter: { S: 0, A: 0 } // Rank Config
-};
-
-//
-
-// Assigning elements:
-
-const altertWindow = $('alert-window');
-
-const main = document.getElementsByTagName('main')[0];
-
-// Main Function List:
-
-function createTeamCanvas(bgImg, medals = []) {
-    const canvas = document.createElement("canvas");
-
-    canvas.width = bgImg.naturalWidth;
-    canvas.height = bgImg.naturalHeight;
-
-    const ctx = canvas.getContext("2d");
-
-    const bgRect = bgImg.getBoundingClientRect();
-
-    const scaleX = bgImg.naturalWidth / bgRect.width;
-    const scaleY = bgImg.naturalHeight / bgRect.height;
-
-    ctx.drawImage(bgImg, 0, 0, bgImg.naturalWidth, bgImg.naturalHeight);
-
-    for (const medal of medals) {
-        const medalRect = medal.getBoundingClientRect();
-
-        const relativeX = medalRect.left - bgRect.left;
-        const relativeY = medalRect.top - bgRect.top;
-
-        const x = relativeX * scaleX;
-        const y = relativeY * scaleY;
-
-        const width = medalRect.width * scaleX;
-        const height = medalRect.height * scaleY;
-
-        ctx.drawImage(medal, x, y, width, height);
-    }
-
-    return canvas;
-}
-
-const editTeam = () => (state.editingSlots = true, state.selected.yokaiId = null, setMoveState(0));
-
-const activateMoveState = () => (setMoveState(1), state.editingSlots = true, state.selected.yokaiId = null);
-
-const selectYokai = yokaiId => ($("choose-ring").style.visibility = "hidden", state.editingSlots = false, setMoveState(0), state.selected.yokaiId = yokaiId);
-
-const selectEquipment = equipmentId => (state.selected.equipmentId = equipmentId, setMoveState(0));
-
-function setMoveState(moveState){
-	state.slotMoveState = moveState;
-	//console.debug(state.slotMoveState, moveState);
-	switch (moveState) {
-		case 0:
-			$("state-display").textContent = '';
-			return;
-		case 1:
-			$("state-display").textContent = "Choose Yo-kai to move"
-			return;
-		case 2:
-			$("state-display").textContent = "Choose Yo-kai to swap with"
-			return;
-		default:
-			$("state-display").textContent = '';
-			return;
-	}
-}
-
-function updateRankCounter(yokai, amount) {
-
-    if (!yokai) return;
-
-    if (yokai.Rank === 5) state.rankCounter.S += amount;
-    else if (yokai.Rank === 4) state.rankCounter.A += amount;
-
-    updateRankDisplay();
-}
-	
-function updateRankDisplay() {
-
-    const sRemaining = 2 - state.rankCounter.S;
-
-    const aRemaining = 2 - state.rankCounter.A;
-
-
-    $('S_Rank1').src = sRemaining >= 1 ? "Content/Graphics/S_RankUnincluded.png" : "Content/Graphics/S_RankIncluded.png";
-
-    $('S_Rank2').src = sRemaining >= 2 ? "Content/Graphics/S_RankUnincluded.png" : "Content/Graphics/S_RankIncluded.png";
-
-    $('A_Rank1').src = aRemaining >= 1 ? "Content/Graphics/A_RankUnincluded.png" : "Content/Graphics/A_RankIncluded.png";
-
-    $('A_Rank2').src = aRemaining >= 2 ? "Content/Graphics/A_RankUnincluded.png" : "Content/Graphics/A_RankIncluded.png";
-}
-
-function decodeTeam(encoded) {
-
-    const json = decodeURIComponent(atob(encoded));
-
-    return JSON.parse(json);
-}
-
-function loadTeam(){
-	let team = prompt("Paste encoded team here:")
-	
-	if (team===null) return;
-	
-	state.editingSlots=true;
-	
-	team = decodeTeam(team);
-	
-	state.slots = team.slots;
-	
-	state.equipment = team.equipment;
-	
-	state.rankCounter = team.rankCounter;
-	
-	const wheelImages = document.getElementsByClassName("wheel-medal-img");
-	
-	for (const img of wheelImages){
-		const yokaiData = yokaiDatabase[state.slots[img.dataset.index].yokaiId];
-		if (yokaiData) img.src = `${pathMedal}${String(yokaiData.MedalPosX + yokaiData.MedalPosY * 23).padStart(3,'0')}.webp`;
-	}
-	
-	updateRankDisplay()
-	
-	closePopup();
-}
-/* Deprecated
-
-function loadTeamFromURL(){
-	Slots = urlParams.get('team');
-	EditingSlots=false;
-	
-	Slots = atob(Slots)
-	Slots = decodeURIComponent(Slots)
-	Slots = JSON.parse(Slots)
-	
-	let WheelSlots = [Slot1,Slot2,Slot3,Slot4,Slot5,Slot6]
-	
-	slots_stats = Slots[0]
-	
-	WheelSlot1Eq=Slots[1]
-	WheelSlot2Eq=Slots[2]
-	WheelSlot3Eq=Slots[3]
-	WheelSlot4Eq=Slots[4]
-	WheelSlot5Eq=Slots[5]
-	WheelSlot6Eq=Slots[6]
-	
-	let YokaiPage = document.getElementById("item-list")
-	let YokaiPageList = YokaiPage.children;
-	
-	for (let x = 0; x < 6; x++){
-		for (let i = 0; i < YokaiPageList.length; i++) {
-			const YokaiIMG = YokaiPageList[i].querySelector("#div-name").textContent
-			let Slot = WheelSlots[x]
-			if (YokaiIMG == yokaiDatabase[slots_stats[x][4]].Name){
-				//console.log(slots_stats[x].Name)
-				selectYokai(slots_stats[x][4])
-				//console.log(selectedYokai)
-				selectWheelSlot(Slot)
-				
-			}
-		}
-	}
-}
-*/
-function saveTeam() {
-
-    const teamData = {
-        slots: state.slots,
-        equipment: state.equipment,
-		rankCounter: state.rankCounter
-    };
-
-
-    const encoded = btoa(encodeURIComponent(JSON.stringify(teamData)));
-
-
-    navigator.clipboard.writeText(encoded).then(() => {
-		alert("Successfully copied Base64 code to clipboard!");
-	}).catch(error => {
-		console.error(
-			"Failed to copy team:",
-			error
-		);
-	});
-}
-
-function copyAsImage(){
-	const wheelImage = $("wheel-img");
-	
-	const medals = document.getElementsByClassName("wheel-medal-img");
-	
-	if(!wheelImage || !medals) throw new Error("Couldn't find DOM elements");
-	
-	const canvas = createTeamCanvas(wheelImage, medals)
-	
-	canvas.toBlob(async (blob) => {
-		if (!blob){
-			alert("Failed to process image.");
-			return;
-		}
-		try{
-			const data = [new ClipboardItem({
-				[blob.type]: blob
-			})];
-			await navigator.clipboard.write(data);
-			alert("Successfully copied image to clipboard!");
-		}
-		catch(error){
-			console.error("Error copying to clipboard:", error);
-			alert("Could not copy image. Ensure you are using HTTPS and a modern browser.");	
-		}
-		
-	}, 'image/png');
-	//copyAsText();
-}
-
-function copyAsText(){
-
-	const SavingTextTeam = createTeamText();
-	
-	// Try out: document.execCommand('copy')
-            
-	try {
-		navigator.clipboard.writeText(SavingTextTeam);
-		alert("Successfully copied team as text to clipboard!");
-	} catch (err) {
-		console.error('Failed to copy text: ', err);
-		alert("Failed to copy text to clipboard: " + err, "error");
-	}
-}
-
-function createTeamText() {
-
-    const names = state.slots.map(slot => {
-        return yokaiDatabase[slot.yokaiId]?.Name ?? "Empty";
-    });
-
-
-    const lines = state.slots.map((slot, index) => {
-
-            const yokai = yokaiDatabase[slot.yokaiId];
-			
-			let yokaiName = yokai?.Name;
-			
-			if (yokaiName){
-				if (yokai.LegalAlliances==1) yokaiName += ` (FS)`;
-				
-				else if(yokai.LegalAlliances==2) yokaiName += ` (BS)`;
-			}
-			else{
-				yokaiName = "Empty"
-			}
-
-            const equipment = state.equipment[index];
-
-			
-			let item1 = "";
-			if (equipment.slot1) item1 = equipmentDatabase[equipment.slot1]?.NounText || `${soulgemDatabase[equipment.slot1]?.NounText} Soul`;
-
-			let item2 = "";
-			if (equipment.slot1) item2 = equipmentDatabase[equipment.slot2]?.NounText || `${soulgemDatabase[equipment.slot2]?.NounText} Soul`;
-
-            const attitude = attiduteDatabase[slot.attitude ?? 0]?.text ?? "Unknown";
-
-
-            return `${yokaiName} @ ${attitude}; ` +
-                   `${item1}} ` +
-                   `${item2}`;
-        });
-
-
-    return `${names.slice(0, 3).join(" - ")}
-${names.slice(3, 6).join(" - ")}
-
-__*Equipment and Attidutes*__
-
-${lines.join("\n")}`;
-}
-
-/*
-async function CopyBoth() {
-	try {
-		const text = createTeamText();
-		const wheelDiv = document.getElementById('wheel-div');
-		
-		
-		const canvas = await html2canvas(wheelDiv);
-		
-		canvas.toBlob(async (blob) => {
-			try {
-				// Create a ClipboardItem with both text and image
-				const textItem = new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }) });
-				const imageItem = new ClipboardItem({ 'image/png': blob });
-				
-				await navigator.clipboard.write([textItem, imageItem]);
-				showStatus("Successfully copied both team text and wheel image to clipboard!", "success");
-			} catch (err) {
-				console.error('Failed to copy both: ', err);
-				showStatus("Failed to copy both text and image: " + err, "error");
-			}
-		});
-	} catch (err) {
-		console.error('Failed to capture wheel: ', err);
-		showStatus("Failed to capture wheel: " + err, "error");
-	}
-}
-*/
-
-function postTeam(){
-	var TeamData = [slots_stats, WheelSlot1Eq, WheelSlot2Eq, WheelSlot3Eq, WheelSlot4Eq, WheelSlot5Eq, WheelSlot6Eq ]
-	var SavingTeamJSON = btoa(encodeURIComponent(JSON.stringify(TeamData)))
-	window.location.assign(`./createTeamPost.html?team=${SavingTeamJSON}`);
-}
-
-function swapSlots(startSlotIndex, endSlotIndex) {
-	let endSlotData = state.slots[endSlotIndex];
-	
-	state.slots[endSlotIndex] = state.slots[startSlotIndex];
-	state.slots[startSlotIndex] = endSlotData;
-
-	endSlotData = state.equipment[endSlotIndex];
-	
-	state.equipment[endSlotIndex] = state.equipment[startSlotIndex];
-	state.equipment[startSlotIndex] = endSlotData;
-	
-	endSlotData = $(`Slot${endSlotIndex+1}`).src;
-	
-	$(`Slot${endSlotIndex+1}`).src = $(`Slot${startSlotIndex+1}`).src;
-	$(`Slot${startSlotIndex+1}`).src = endSlotData;
-	
-	setMoveState(0);
-}
-	
-function selectWheelSlot(slot) {
-
-    const slotIndex = Number(slot.dataset.index);
-    if (state.selected.yokaiId === null && !state.editingSlots) {
-        console.warn("No Yo-kai selected!");
-        return;
-    }
-
-    if (state.selected.yokaiId === state.slots[slotIndex].yokaiId && state.selected.yokaiId !== null) {
-        console.warn("Yo-kai is already in that slot!");
-        return;
-    }
-	
-    const ring = $('choose-ring');
-	
-    if (state.slotMoveState == 2) swapSlots(state.selected.wheelSlot, slotIndex)
-	
-	state.selected.wheelSlot = slotIndex;
-	
-	if (state.slotMoveState == 1) {
-		setMoveState(2);
-		return;
-	}
-	
-    const targetLeft = slot.offsetLeft;
-    const targetTop = slot.offsetTop;
-	
-    const offsetLeft = (slot.offsetWidth - ring.offsetWidth) / 2;
-    const offsetTop = (slot.offsetHeight - ring.offsetHeight) / 2;
-
-    ring.style.left = `${targetLeft + offsetLeft}px`;
-    ring.style.top = `${targetTop + offsetTop}px`;
-	
-    ring.style.visibility = "visible";
-
-    if (state.editingSlots) {
-        showSlotInfo();
-        return;
-    }
-
-    const newYokai = yokaiDatabase[state.selected.yokaiId];
-
-    const slotState = state.slots[slotIndex];
-
-    const oldYokai = slotState.yokaiId !== null ? yokaiDatabase[slotState.yokaiId] : null;
-
-    if (oldYokai) updateRankCounter(oldYokai, -1);
-
-    updateRankCounter(newYokai, +1);
-
-    slotState.yokaiId = state.selected.yokaiId;
-
-    slot.src = `${pathMedal}${String(newYokai.MedalPosX + newYokai.MedalPosY * 23).padStart(3,'0')}.webp`;
-
-    showSlotInfo();
-}
-
-function showSlotInfo(){
-	
-	const slotIndex = state.selected.wheelSlot;
-	
-    const slotData = state.slots[slotIndex];
-	
-	const yokaiData = yokaiDatabase[slotData.yokaiId];
-	
-	const equipmentData = state.equipment[slotIndex];
-	
-	if(!yokaiData) return;
-    
-	//$("slot-info-section").style.visibility = "visible";
-	
-	//const prefix = yokaiData.FileNamePrefix;
-	//const number = (yokaiData.FileNameNumber).toString();
-	//const variant = (yokaiData.FileNameVariant).toString();
-	
-	$("yokai-title").innerText = yokaiData.Name;
-	$("yokai-img").src = `${pathMedal}${String(yokaiData.MedalPosX + yokaiData.MedalPosY * 23).padStart(3,'0')}.webp`;
-	$("yokai-img").alt = `${yokaiData.Name}`;
-	$("yokai-rank").src = `./Content/Graphics/tribes/${tribeList[yokaiData.Tribe]}.png`;
-	$("yokai-tribe").src = `./Content/Graphics/ranks/${rankList[yokaiData.Rank]}.png`
-	
-	let allianceImg = $("yokai-alliance");
-	
-	if ([1,2].includes(yokaiData.LegalAlliances)){
-		//console.debug('pass');
-		
-		if (yokaiData.LegalAlliances == 1) allianceImg.src=`./Content/Graphics/alliances/bonyTag.webp`;
-		else if (yokaiData.LegalAlliances == 2) allianceImg.src=`./Content/Graphics/alliances/fleshyTag.webp`;
-		
-		allianceImg.style.visibility = "visible";
-	}
-	else allianceImg.style.visibility = "hidden";
-	
-	/*
-	$("slot-info-section").querySelectorAll('.Stats').forEach(function(stat){
-		var dc = Math.round(parseInt(stat.getAttribute("data-stat")))
-		
-		for (var [name, value] of Object.entries(colorCodes)){
-			var first = parseInt(name.split('-')[0],10);
-			var second = parseInt(name.split('-')[1],10);
-			
-			//console.log(between(dc, first, second));
-			
-			if( between(dc, first, second) ){
-			  stat.style.color= value;
-			}
-		}
-	});
-	*/
-	
-	const equipment1 = equipmentDatabase[equipmentData.slot1] || soulgemDatabase[equipmentData.slot1];
-	const equipment2 = equipmentDatabase[equipmentData.slot2] || soulgemDatabase[equipmentData.slot2];
-	
-	const equipContainer1 = $("equip-1");
-	const equipContainer2 = $("equip-2");
-	equipContainer1.style.visibility = "hidden";
-	equipContainer2.style.visibility = "hidden";
-	//$("equipment-1").style.visibility = "hidden";
-	//$("equipment-2").style.visibility = "hidden";
-	
-	if (yokaiData.EquipmentSlots >= 1) {
-		equipContainer1.style.visibility = "visible";
-		$("equip-1__img").src = '';
-		$("equip-1__text").textContent = '';
-		if (equipment1 != null){
-			$("equip-1__img").src=`${pathEquipment}item_${(equipment1.IconPosX + (equipment1.IconPosY * 16) + 1).toString().padStart(3,'0')}.xi.00.png`;
-			$("equip-1__text").textContent = setEquipmentText(equipment1);
-		}
-		if (yokaiData.EquipmentSlots >= 2) {
-			equipContainer2.style.visibility = "visible";
-			$("equip-2__img").src = '';
-			$("equip-2__text").textContent = '';
-			if (equipment2 != null){
-				$("equip-2__img").src = `${pathEquipment}item_${(equipment2.IconPosX + (equipment2.IconPosY * 16) + 1).toString().padStart(3,'0')}.xi.00.png`;
-				$("equip-2__text").textContent = setEquipmentText(equipment2);
-			}
-		}
-	}
-	
-	updateDisplay();
-	assignSlotValues();
-	validateAndStyleInputs();
-}
-
-
-function addEquipmentIntoSlot(eqSlot){
-	const slotIndex = state.selected.wheelSlot;
-	const eqSlotIndex = eqSlot.dataset.index;
-	const equipmentData = state.equipment[slotIndex];
-	const equipmentId = state.selected.equipmentId;
-	
-	if (!equipmentId) return;
-	
-	const data = equipmentDatabase[equipmentId] || soulgemDatabase[equipmentId];
-	
-	if (!data) return;
-	
-	equipmentData[`slot${eqSlot.dataset.index}`] = equipmentId;
-	
-	const image = $(`equip-${eqSlotIndex}__img`);
-	const text = $(`equip-${eqSlotIndex}__text`);
-	
-	image.src = `${pathEquipment}item_${(data.IconPosX + (data.IconPosY * 16) + 1).toString().padStart(3,'0')}.xi.00.png`;
-	text.textContent = setEquipmentText(data);
-}
-
-
-function setupSlotEventListeners() {
-    $("yokai-level").addEventListener("input", function () {
-		const slotIndex = state.selected.wheelSlot;
-		const slotData = state.slots[slotIndex];
-		slotData.level = parseInt(this.value, 10) || 60;
-		validateAndStyleInputs();
-	});
-	
-    $("yokai-attitude").addEventListener('change', function() {
-		const slotIndex = state.selected.wheelSlot;
-		const slotData = state.slots[slotIndex];
-        slotData.attitude = parseInt(this.value, 10);
-		validateAndStyleInputs();
-    });
-	
-    const classIV = document.getElementsByClassName("IV");
-    for (const input of classIV) {
-		input.addEventListener("input", function () {
-			const attr = input.id.replace("iv-", "");
-			const slotIndex = state.selected.wheelSlot;
-			const slotData = state.slots[slotIndex];	
-			slotData.ivs[attr] = parseInt(this.value, 10) || 0;
-			validateAndStyleInputs();
-		});
-	}
-    
-    const classGym = document.getElementsByClassName("gym");
-    for (const input of classGym) {
-		input.addEventListener("input", function () {
-			const attr = input.id.replace("iv-", "");
-			const slotIndex = state.selected.wheelSlot;
-			const slotData = state.slots[slotIndex];
-			slotData.gym[attr] = parseInt(this.value, 10) || 0;
-			validateAndStyleInputs();
-		});
-	}
-	
-	$("equipment-button")?.addEventListener('click', showEquipmentPage);
-	$("soulgem-button")?.addEventListener('click', showSoulgemPage);
-	$("yokai-button").addEventListener('click', showPage);
-}
-
-function assignSlotValues(){
-	const slotIndex = state.selected.wheelSlot;
-    const slotData = state.slots[slotIndex];
-	
-	$("yokai-level").value = slotData.level;
-	
-	const yokaiAttitude = $("yokai-attitude");
-    yokaiAttitude.innerHTML = '';
-    for (let i = 0; i < attiduteDatabase.length; i++){
-        const selected = i === slotData.attitude ? 'selected' : '';
-        const option = `<option value="${i}" ${selected}>${attiduteDatabase[i].text}</option>`;
-        yokaiAttitude.innerHTML += option;
-    }
-	
-    const classIV = document.getElementsByClassName("IV");
-	for (const input of classIV) {
-		const attr = input.id.replace("iv-", "");
-		input.value = slotData.ivs[attr];
-	}
-	const classGym = document.getElementsByClassName("gym");
-    for (const input of classGym) {
-		const attr = input.id.replace("gym-", "");
-		input.value = slotData.gym[attr];
-	}
-}
-
-function validateAndStyleInputs() {
-	
-	const slotIndex = state.selected.wheelSlot;
-
-    const slotData = state.slots[slotIndex];
-	
-	let ivTotal = 0;
-	Object.values(slotData.ivs).slice(1).forEach(iv => {
-		ivTotal+=iv;
-	});
-	ivTotal+= Math.floor(slotData.ivs.hp / 2);
-	const ivValid = ivTotal === 40 && Object.values(slotData.ivs).slice(1).every(v => v >= 3 && v <= 16) && (3 <= Math.floor(slotData.ivs.hp / 2) <= 16);
-	document.querySelectorAll(`.IV`).forEach(elem => {
-		elem.style.color = ivValid ? 'var(--side-buttons-color)' : 'red';
-	});
-
-	let gymTotal = 0;
-	Object.values(slotData.gym).forEach(gymStat => {
-		gymTotal+=gymStat;
-	});
-	//console.debug(gymTotal);
-	const gymValid = gymTotal <= 5 && Object.values(slotData.gym).every(v => v >= 0 && v <= 5);
-	document.querySelectorAll(`.gym`).forEach(elem => {
-		elem.style.color = gymValid ? 'var(--side-buttons-color)' : 'red';
-	});
-	//let attiduteSelect = $('attitude-select');
-	//$('attitude-display').innerHTML = `HP Boost: ${attiduteDatabase[attiduteSelect.value].boost[0]} | STR Boost: ${attiduteDatabase[attiduteSelect.value].boost[1]} | SPR Boost: ${attiduteDatabase[attiduteSelect.value].boost[2]} | DEF Boost: ${attiduteDatabase[attiduteSelect.value].boost[3]} | SPD Boost: ${attiduteDatabase[attiduteSelect.value].boost[4]}`;
-	updateDisplay();
-}
-
-function updateDisplay(){
-	
-	const slotIndex = state.selected.wheelSlot;
-
-    const slotData = state.slots[slotIndex];
-
-    const yokaiData = yokaiDatabase[slotData.yokaiId];
-	
-	const attitudeData = attiduteDatabase[slotData.attitude].boost;
-	
-	const stats = calculateStats({
+function getSlotStats(slotData, yokaiData) {
+    const attitudes = getAttitudes();
+    const attitudeBoosts = attitudes[slotData.attitude]?.boost || [0, 0, 0, 0, 0];
+
+    return calculateStats({
         yokaiData,
-
         lvl: slotData.level,
-
         ivHp: slotData.ivs.hp,
         ivStr: slotData.ivs.str,
         ivSpr: slotData.ivs.spr,
         ivDef: slotData.ivs.def,
         ivSpd: slotData.ivs.spd,
-
         gymStr: slotData.gym.str,
         gymSpr: slotData.gym.spr,
         gymDef: slotData.gym.def,
         gymSpd: slotData.gym.spd,
-		
-		evHp: attitudeData[0],
-		evStr: attitudeData[1],
-	    evSpr: attitudeData[2],
-	    evDef: attitudeData[3],
-	    evSpd: attitudeData[4]
-	}); 
-	
-	$('yokai-max-hp').innerText = Math.max(Math.floor(stats.baseHp), 1);
-	$('yokai-strength').innerText = Math.max(Math.floor(stats.baseStr), 1);
-	$('yokai-spirit').innerText = Math.max(Math.floor(stats.baseSpr), 1);
-	$('yokai-defense').innerText = Math.max(Math.floor(stats.baseDef), 1);
-	$('yokai-speed').innerText = Math.max(Math.floor(stats.baseSpd), 1);
+        evHp: attitudeBoosts[0],
+        evStr: attitudeBoosts[1],
+        evSpr: attitudeBoosts[2],
+        evDef: attitudeBoosts[3],
+        evSpd: attitudeBoosts[4]
+    });
 }
 
-function showEquipmentPage(){
-	const equipmentPage = document.getElementById("item-list");
-	let itemPath = "Content/Graphics/ItemIcons/"
-	equipmentPage.innerHTML = "";
-	
-	const fragment = document.createDocumentFragment();
-	
-	for (const [key,item] of Object.entries(equipmentDatabase)) {
-		const divMain = document.createElement("div");
-		const divName = document.createElement("div");
-		const img = document.createElement("img");
-		const divDesc = document.createElement("div");
-		
-		const divSTR = document.createElement("div");
-		const divSPR = document.createElement("div");
-		const divDEF = document.createElement("div");
-		const divSPD = document.createElement("div");
-		
-		divName.className = "div-name";
-		divName.textContent = item.NounText;
-		divDesc.textContent = (item.DescText).replaceAll('\\n','\n');
-		divDesc.className = "div-desc";
-		divSTR.textContent = "STR: "+item.STRBuff;
-		divSPR.textContent = "SPR: "+item.SPRBuff;
-		divDEF.textContent = "DEF: "+item.DEFBuff;
-		divSPD.textContent = "SPD: "+item.SPDBuff;
-		divMain.className = "item-list__item";
-		if (item.ImageIcon !== undefined){
-		img.src = itemPath+item.ImageIcon;
-		img.alt = item.NounText;
-		img.value = key;
-		img.setAttribute("ItemName", item.NounText);
-		img.onclick = () => {
-			selectEquipment(key);
-		};
-		
-		divMain.appendChild(img);
-		}
-		divMain.appendChild(divName);
-		divMain.appendChild(divDesc);
-		
-		if (item.STRBuff !== 0) divMain.appendChild(divSTR);
-		if (item.SPRBuff !== 0) divMain.appendChild(divSPR);
-		if (item.DEFBuff !== 0) divMain.appendChild(divDEF);
-		if (item.SPDBuff !== 0) divMain.appendChild(divSPD);
-		
-		fragment.appendChild(divMain);				
-	}
-	equipmentPage.appendChild(fragment);
+/* =========================================================
+   Team state and wheel rendering
+   ========================================================= */
+
+function setMoveState(moveState) {
+    state.slotMoveState = moveState;
+    const messages = {
+        0: "",
+        1: "Choose Yo-kai to move",
+        2: "Choose Yo-kai to swap with"
+    };
+    $("state-display").textContent = messages[moveState] || "";
 }
 
-function showSoulgemPage(){
-	const soulPage = document.getElementById("item-list");
-	let itemPath = "Content/Graphics/ItemIcons/"
-	soulPage.innerHTML = "";
-	
-	const fragment = document.createDocumentFragment();
-	
-	for (const [key,item] of Object.entries(soulgemDatabase)) {
-		const divMain = document.createElement("div");
-		const divName = document.createElement("div");
-		const img = document.createElement("img");
-		const divDesc = document.createElement("div");
-		
-		const abilityData = abilitiesDatabase[item.SoulEffect.SkillID];
-		
-		const descConfig = setBuffText(abilityData.EffectData[0]);
-		
-		divName.className = "div-name"
-		divName.innerText = `${item.NounText} Soul`;
-		
-		divDesc.innerText = (item.DescText).replaceAll('\\n','\n') + descConfig;
-		divDesc.className = "div-desc"
-		
-		divMain.className = "item-list__item"
-		img.src = itemPath+item.ImageIcon;
-		img.alt = item.NounText;
-		img.value = key;
-		img.setAttribute("ItemName", item.NounText);
-		img.addEventListener('click', () => selectEquipment(key));
-		
-		divMain.appendChild(img);
-		divMain.appendChild(divName);
-		divMain.appendChild(divDesc);
-		
-		fragment.appendChild(divMain);
-	}
-	soulPage.appendChild(fragment);
+function editTeam() {
+    state.editingSlots = true;
+    state.selected.yokaiId = null;
+    setMoveState(0);
 }
 
-function showPage() {
-	const yokaiPage = document.getElementById("item-list");
-	yokaiPage.innerHTML = "";
-	
-	const sortedEntries = Object.entries(yokaiDatabase)
-		.filter(([, yokai]) => yokai.InMedallium === 1 && yokai.LegalAlliances != 0)
-		.sort((a, b) => a[1].MedalliumOffset - b[1].MedalliumOffset);
+function activateMoveState() {
+    state.editingSlots = true;
+    state.selected.yokaiId = null;
+    state.selected.wheelSlot = null;
+    setMoveState(1);
+}
 
-	const fragment = document.createDocumentFragment();
+function selectYokai(yokaiId) {
+    state.editingSlots = false;
+    state.selected.yokaiId = yokaiId;
+    setMoveState(0);
+    $("choose-ring").style.visibility = "hidden";
+}
 
-    for (const [key, yokai] of sortedEntries) {
-		
-		const legalAlliances = yokai.LegalAlliances;
-		//const level = legalAlliances ? 60 : 0;
+function selectEquipment(equipmentId) {
+    state.selected.equipmentId = equipmentId;
+    setMoveState(0);
+}
 
-		const stats = calculateStats({ yokaiData: yokai});
+function setWheelMedal(slotIndex) {
+    const image = $(`Slot${slotIndex + 1}`);
+    const slotData = state.slots[slotIndex];
+    const yokaiData = slotData?.yokaiId ? yokaiDatabase[slotData.yokaiId] : null;
 
-		const divMain = document.createElement('div');
-		divMain.className = 'item-list__item';
+    if (!image) return;
+    image.src = getMedalPath(yokaiData);
+    image.alt = yokaiData?.Name || `Empty team slot ${slotIndex + 1}`;
+}
 
-		const idElement = document.createElement('div');
-		idElement.className = 'yokai-index';
-		idElement.textContent = `NO. ${String(yokai.MedalliumOffset).padStart(3, '0')}`;
-		divMain.appendChild(idElement);
+function renderWheel() {
+    state.slots.forEach((_, index) => setWheelMedal(index));
+}
 
-		const medalImg = document.createElement('img');
-		medalImg.src = `Content/Graphics/YokaiMedals/${String(yokai.MedalPosX + yokai.MedalPosY * 23).padStart(3, '0')}.webp`;
-		medalImg.alt = yokai.Name;
-		medalImg.addEventListener("click", () => {selectYokai(key)});
-		
-		/*
-		divMain.setAttribute('rank-value', `rank_${rankList[yokai.Rank]}`);
-		divMain.setAttribute('tribe-value', tribeList[yokai.Tribe]);
-		divMain.setAttribute('id-value', key);
-		
-		if(yokai.IsRare) divMain.setAttribute('rarity-value', "rare");
-		if(yokai.IsLegendary) divMain.setAttribute('rarity-value', "legendary");
-		*/
-		divMain.appendChild(medalImg);
+function showRingForSlot(slot) {
+    const ring = $("choose-ring");
+    if (!ring || !slot) return;
 
-		if ([1,2].includes(legalAlliances)){
-			//console.debug('pass');
-			const allianceTag = document.createElement('img');
-			
-			allianceTag.className = `alliance-img`;
-			
-			if (legalAlliances == 1) {allianceTag.src=`./Content/Graphics/alliances/bonyTag.webp`; divMain.setAttribute('alliance-value', "bony");}
-			else if (legalAlliances == 2) {allianceTag.src=`./Content/Graphics/alliances/fleshyTag.webp`; divMain.setAttribute('alliance-value', "fleshy");}
-			
-			divMain.appendChild(allianceTag);
-		}
-		/*if(yokai.IsClassic){
-			const classicTag = document.createElement('img');
-			classicTag.classList = `tag-classic`;
-			classicTag.src = `./Content/Graphics/rarities/classicTag.webp`;
-			//divMain.setAttribute('classic-value', "classic");
-			divMain.appendChild(classicTag);
-		}*/
+    const left = slot.offsetLeft + (slot.offsetWidth - ring.offsetWidth) / 2;
+    const top = slot.offsetTop + (slot.offsetHeight - ring.offsetHeight) / 2;
 
-		const nameDiv = document.createElement('div');
-		nameDiv.className = 'info-name';
-		nameDiv.textContent = yokai.Name;
-		divMain.appendChild(nameDiv);
+    ring.style.left = `${left}px`;
+    ring.style.top = `${top}px`;
+    ring.style.visibility = "visible";
+}
 
-		const statLabels = ['HP', 'STR', 'SPR', 'DEF', 'SPD'];
-		const statValues = [stats.baseHp, stats.baseStr, stats.baseSpr, stats.baseDef, stats.baseSpd];
-		statLabels.forEach((label, idx) => {
-			const labelLower = String(label).toLowerCase();
-			divMain.setAttribute(`${label}-value`, Math.floor(statValues[idx]));
-			
-			const spanLabel = document.createElement('span');
-			spanLabel.classList = `stat-div__label stat-div--${labelLower}`
-			spanLabel.textContent = label; 
-			const value = document.createElement('span');
-			value.className = "stat-div__value";
-			value.textContent = Math.floor(statValues[idx]);
-			const div = document.createElement('div');
-			div.appendChild(spanLabel);
-			div.appendChild(value);
-			divMain.appendChild(div);
-		});
-		/*
-		const tribeImg = document.createElement('img');
-		tribeImg.src = `Content/Graphics/tribes/${tribeList[yokai.Tribe]}.png`;
-		tribeImg.alt = tribeList[yokai.Tribe];
-		divMain.appendChild(tribeImg);
+function recalculateRankCounter() {
+    state.rankCounter = { S: 0, A: 0 };
 
-		const rankImg = document.createElement('img');
-		rankImg.src = `Content/Graphics/ranks/${rankList[yokai.Rank]}.png`;
-		rankImg.alt = rankList[yokai.Rank];
-		divMain.appendChild(rankImg);
-		*/
-		fragment.appendChild(divMain);
+    for (const slot of state.slots) {
+        const yokai = slot.yokaiId ? yokaiDatabase[slot.yokaiId] : null;
+        if (yokai?.Rank === 5) state.rankCounter.S += 1;
+        else if (yokai?.Rank === 4) state.rankCounter.A += 1;
     }
 
-    yokaiPage.appendChild(fragment);
+    updateRankDisplay();
 }
 
-function clearEquipment(){
-	
-	const slotIndex = state.selected.wheelSlot;
+function updateRankDisplay() {
+    const sRemaining = 2 - state.rankCounter.S;
+    const aRemaining = 2 - state.rankCounter.A;
 
+    $("S_Rank1").src = sRemaining >= 1
+        ? "Content/Graphics/S_RankUnincluded.png"
+        : "Content/Graphics/S_RankIncluded.png";
+    $("S_Rank2").src = sRemaining >= 2
+        ? "Content/Graphics/S_RankUnincluded.png"
+        : "Content/Graphics/S_RankIncluded.png";
+    $("A_Rank1").src = aRemaining >= 1
+        ? "Content/Graphics/A_RankUnincluded.png"
+        : "Content/Graphics/A_RankIncluded.png";
+    $("A_Rank2").src = aRemaining >= 2
+        ? "Content/Graphics/A_RankUnincluded.png"
+        : "Content/Graphics/A_RankIncluded.png";
+}
+
+function swapSlots(firstIndex, secondIndex) {
+    if (firstIndex === secondIndex) return;
+
+    [state.slots[firstIndex], state.slots[secondIndex]] = [state.slots[secondIndex], state.slots[firstIndex]];
+    [state.equipment[firstIndex], state.equipment[secondIndex]] = [state.equipment[secondIndex], state.equipment[firstIndex]];
+
+    setWheelMedal(firstIndex);
+    setWheelMedal(secondIndex);
+    recalculateRankCounter();
+}
+
+function selectWheelSlot(slotElement) {
+    const slotIndex = Number(slotElement.dataset.index);
+    if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= state.slots.length) return;
+
+    if (state.slotMoveState === 1) {
+        state.selected.wheelSlot = slotIndex;
+        showRingForSlot(slotElement);
+        setMoveState(2);
+        return;
+    }
+
+    if (state.slotMoveState === 2) {
+        if (state.selected.wheelSlot === slotIndex) {
+            setMoveState(0);
+            return;
+        }
+        const firstIndex = state.selected.wheelSlot;
+        swapSlots(firstIndex, slotIndex);
+        state.selected.wheelSlot = slotIndex;
+        showRingForSlot(slotElement);
+        setMoveState(0);
+        showSlotInfo();
+        return;
+    }
+
+    if (state.editingSlots) {
+        state.selected.wheelSlot = slotIndex;
+        showRingForSlot(slotElement);
+        showSlotInfo();
+        return;
+    }
+
+    if (!state.selected.yokaiId) {
+        console.warn("Select a Yo-kai before choosing a team slot.");
+        return;
+    }
+
+    const newYokai = yokaiDatabase[state.selected.yokaiId];
+    if (!newYokai) {
+        console.warn("Selected Yo-kai was not found:", state.selected.yokaiId);
+        return;
+    }
+
+    const slotData = state.slots[slotIndex];
+    if (slotData.yokaiId === state.selected.yokaiId) return;
+
+    slotData.yokaiId = state.selected.yokaiId;
+    state.selected.wheelSlot = slotIndex;
+    setWheelMedal(slotIndex);
+    recalculateRankCounter();
+    showRingForSlot(slotElement);
+    showSlotInfo();
+}
+
+/* =========================================================
+   Team import/export
+   ========================================================= */
+
+function encodeTeam(teamData) {
+    return btoa(encodeURIComponent(JSON.stringify(teamData)));
+}
+
+function decodeTeam(encoded) {
+    return JSON.parse(decodeURIComponent(atob(encoded.trim())));
+}
+
+async function saveTeam() {
+    const teamData = {
+        slots: state.slots,
+        equipment: state.equipment,
+        rankCounter: state.rankCounter
+    };
+
+    try {
+        await navigator.clipboard.writeText(encodeTeam(teamData));
+        alert("Successfully copied the team code to the clipboard!");
+    } catch (error) {
+        console.error("Failed to copy team code:", error);
+        alert("Couldn't copy the team code. Check clipboard permissions and try again.");
+    }
+}
+
+function normalizeSlotData(slot) {
+    const defaults = createDefaultSlot();
+    return {
+        ...defaults,
+        ...(slot || {}),
+        ivs: { ...defaults.ivs, ...(slot?.ivs || {}) },
+        gym: { ...defaults.gym, ...(slot?.gym || {}) },
+        level: Number(slot?.level) || 60,
+        yokaiId: slot?.yokaiId ?? null,
+        attitude: Number.isInteger(Number(slot?.attitude)) ? Number(slot.attitude) : 0
+    };
+}
+
+function loadTeam() {
+    const encoded = prompt("Paste the encoded team here:");
+    if (encoded === null || !encoded.trim()) return;
+
+    try {
+        const team = decodeTeam(encoded);
+        if (!Array.isArray(team.slots) || !Array.isArray(team.equipment)) {
+            throw new TypeError("The team code does not contain valid slots and equipment.");
+        }
+
+        state.slots = Array.from({ length: 6 }, (_, index) => normalizeSlotData(team.slots[index]));
+        state.equipment = Array.from({ length: 6 }, (_, index) => ({
+            slot1: team.equipment[index]?.slot1 ?? null,
+            slot2: team.equipment[index]?.slot2 ?? null
+        }));
+        state.selected.yokaiId = null;
+        state.editingSlots = true;
+        setMoveState(0);
+
+        renderWheel();
+        recalculateRankCounter();
+
+        if (state.selected.wheelSlot !== null) showSlotInfo();
+        closePopup();
+    } catch (error) {
+        console.error("Failed to load team:", error);
+        alert(`Couldn't load this team code: ${error.message}`);
+    }
+}
+
+function getTeamMemberName(slot) {
+    const yokai = slot.yokaiId ? yokaiDatabase[slot.yokaiId] : null;
+    if (!yokai) return "Empty";
+
+    let name = yokai.Name;
+    if (yokai.LegalAlliances === 1) name += " (FS)";
+    else if (yokai.LegalAlliances === 2) name += " (BS)";
+    return name;
+}
+
+function createTeamText() {
+    const teamNames = state.slots.map(getTeamMemberName);
+    const memberLines = state.slots.map((slot, index) => {
+        const equipment = state.equipment[index] || {};
+        const item1 = getEquipmentText(getEquipmentRecord(equipment.slot1));
+        const item2 = getEquipmentText(getEquipmentRecord(equipment.slot2));
+        const attitude = getAttitudes()[slot.attitude]?.text || "Unknown";
+        const items = [item1, item2].filter(Boolean).join(" + ");
+        return `${getTeamMemberName(slot)} @ ${attitude}${items ? `; ${items}` : ""}`;
+    });
+
+    return `${teamNames.slice(0, 3).join(" - ")}
+${teamNames.slice(3, 6).join(" - ")}
+
+__*Equipment and Attitudes*__
+
+${memberLines.join("\n")}`;
+}
+
+async function copyAsText() {
+    try {
+        await navigator.clipboard.writeText(createTeamText());
+        alert("Successfully copied the team as text!");
+    } catch (error) {
+        console.error("Failed to copy team text:", error);
+        alert("Couldn't copy the team text. Check clipboard permissions and try again.");
+    }
+}
+
+/* =========================================================
+   Copy wheel image
+   ========================================================= */
+
+async function waitForImage(image) {
+    if (!image) throw new Error("An image element is missing.");
+    if (image.complete && image.naturalWidth > 0) return;
+
+    if (typeof image.decode === "function") {
+        await image.decode();
+    } else {
+        await new Promise((resolve, reject) => {
+            image.addEventListener("load", resolve, { once: true });
+            image.addEventListener("error", () => reject(new Error(`Failed to load image: ${image.src}`)), { once: true });
+        });
+    }
+
+    if (image.naturalWidth === 0) throw new Error(`Image has no intrinsic size: ${image.src}`);
+}
+
+function createTeamCanvas(wheelImage, medals = []) {
+    if (!wheelImage?.naturalWidth || !wheelImage?.naturalHeight) {
+        throw new Error("The wheel image has not loaded correctly.");
+    }
+
+    const wheelRect = wheelImage.getBoundingClientRect();
+    if (wheelRect.width <= 0 || wheelRect.height <= 0) {
+        throw new Error("The wheel is not visible. Open the team builder before copying the image.");
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = wheelImage.naturalWidth;
+    canvas.height = wheelImage.naturalHeight;
+
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not create a canvas rendering context.");
+
+    const scaleX = canvas.width / wheelRect.width;
+    const scaleY = canvas.height / wheelRect.height;
+
+    context.drawImage(wheelImage, 0, 0, canvas.width, canvas.height);
+
+    for (const medal of medals) {
+        if (!medal.naturalWidth) continue;
+
+        const medalRect = medal.getBoundingClientRect();
+        const x = (medalRect.left - wheelRect.left) * scaleX;
+        const y = (medalRect.top - wheelRect.top) * scaleY;
+        const width = medalRect.width * scaleX;
+        const height = medalRect.height * scaleY;
+
+        context.drawImage(medal, x, y, width, height);
+    }
+
+    return canvas;
+}
+
+function canvasToBlob(canvas, type = "image/png") {
+    return new Promise((resolve, reject) => {
+        canvas.toBlob(blob => {
+            if (blob) resolve(blob);
+            else reject(new Error("The browser failed to encode the canvas image."));
+        }, type);
+    });
+}
+
+async function copyAsImage() {
+    try {
+        const wheelImage = document.querySelector(".wheel-img");
+        const medals = [...document.querySelectorAll(".wheel-medal-img")];
+
+        if (!wheelImage) throw new Error("Couldn't find the wheel image (.wheel-img).");
+        if (medals.length === 0) throw new Error("Couldn't find any team medals (.wheel-medal-img).");
+
+        await Promise.all([wheelImage, ...medals].map(waitForImage));
+
+        const canvas = createTeamCanvas(wheelImage, medals);
+        const blob = await canvasToBlob(canvas);
+
+        if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+            throw new Error("This browser does not support copying images to the clipboard.");
+        }
+
+        await navigator.clipboard.write([
+            new ClipboardItem({ [blob.type]: blob })
+        ]);
+
+        alert("Successfully copied the team wheel image!");
+    } catch (error) {
+        console.error("Failed to copy team image:", error);
+        alert(`Couldn't copy the team image: ${error.message}`);
+    }
+}
+
+/* =========================================================
+   Slot information and equipment
+   ========================================================= */
+
+function assignSlotValues(slotData) {
+    $("yokai-level").value = slotData.level;
+    const attitudeSelect = $("yokai-attitude");
+    const attitudes = getAttitudes();
+
+    attitudeSelect.replaceChildren();
+    attitudes.forEach((attitude, index) => {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = attitude.text;
+        option.selected = index === slotData.attitude;
+        attitudeSelect.appendChild(option);
+    });
+
+    for (const [stat, value] of Object.entries(slotData.ivs)) {
+        const input = $(`iv-${stat}`);
+        if (input) input.value = value;
+    }
+
+    for (const [stat, value] of Object.entries(slotData.gym)) {
+        const input = $(`gym-${stat}`);
+        if (input) input.value = value;
+    }
+}
+
+function updateEquipmentButtons(yokaiData, equipmentData) {
+    for (let slotNumber = 1; slotNumber <= 2; slotNumber += 1) {
+        const button = $(`equip-${slotNumber}`);
+        const image = $(`equip-${slotNumber}__img`);
+        const text = $(`equip-${slotNumber}__text`);
+        const item = getEquipmentRecord(equipmentData[`slot${slotNumber}`]);
+        const available = Number(yokaiData.EquipmentSlots) >= slotNumber;
+
+        button.hidden = !available;
+        image.removeAttribute("src");
+        image.alt = "";
+        text.textContent = "Empty";
+
+        if (item) {
+            image.src = getEquipmentIconPath(item);
+            image.alt = getEquipmentText(item);
+            text.textContent = getEquipmentText(item);
+        }
+    }
+}
+
+function showSlotInfo() {
+    const slotIndex = state.selected.wheelSlot;
+    if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= state.slots.length) return;
+
+    const slotData = state.slots[slotIndex];
+    const yokaiData = slotData.yokaiId ? yokaiDatabase[slotData.yokaiId] : null;
     const equipmentData = state.equipment[slotIndex];
-	
-	equipmentData.slot1 = null;
-	equipmentData.slot2 = null;
-	
-	$("equipment-1").style.visibility = "hidden";
-	$("equipment-2").style.visibility = "hidden";
-	wheelSlotEq.Slot1 = null
-	wheelSlotEq.Slot2 = null
+
+    const title = $("yokai-title");
+    const medal = $("yokai-img");
+    const rank = $("yokai-rank");
+    const tribe = $("yokai-tribe");
+    const alliance = $("yokai-alliance");
+
+    if (!yokaiData) {
+        title.textContent = "Empty Slot";
+        medal.removeAttribute("src");
+        medal.alt = "";
+        rank.removeAttribute("src");
+        tribe.removeAttribute("src");
+        alliance.removeAttribute("src");
+        [medal, rank, tribe, alliance].forEach(image => image.hidden = true);
+        updateEquipmentButtons({ EquipmentSlots: 0 }, equipmentData);
+        $("yokai-level").value = slotData.level;
+        $("yokai-attitude").replaceChildren();
+        for (const stat of ["hp", "str", "spr", "def", "spd"]) {
+            const iv = $(`iv-${stat}`);
+            if (iv) iv.value = slotData.ivs[stat];
+            const gym = $(`gym-${stat}`);
+            if (gym) gym.value = slotData.gym[stat] ?? 0;
+        }
+        ["yokai-max-hp", "yokai-strength", "yokai-spirit", "yokai-defense", "yokai-speed"].forEach(id => $(id).textContent = "0");
+        return;
+    }
+
+    title.textContent = yokaiData.Name;
+    medal.src = getMedalPath(yokaiData);
+    medal.alt = `${yokaiData.Name} medal`;
+    medal.hidden = false;
+
+    rank.src = `Content/Graphics/ranks/${rankList[yokaiData.Rank] || "E"}.png`;
+    rank.alt = `${rankList[yokaiData.Rank] || "E"} Rank`;
+    rank.hidden = false;
+
+    tribe.src = `Content/Graphics/tribes/${tribeList[yokaiData.Tribe] || "None"}.png`;
+    tribe.alt = `${tribeList[yokaiData.Tribe] || "None"} Tribe`;
+    tribe.hidden = false;
+
+    if (yokaiData.LegalAlliances === 1 || yokaiData.LegalAlliances === 2) {
+        alliance.src = `Content/Graphics/alliances/${yokaiData.LegalAlliances === 1 ? "bonyTag.webp" : "fleshyTag.webp"}`;
+        alliance.alt = yokaiData.LegalAlliances === 1 ? "Bony Spirits" : "Fleshy Souls";
+        alliance.hidden = false;
+    } else {
+        alliance.removeAttribute("src");
+        alliance.alt = "";
+        alliance.hidden = true;
+    }
+
+    assignSlotValues(slotData);
+    updateEquipmentButtons(yokaiData, equipmentData);
+    updateDisplay();
+    validateAndStyleInputs(slotData);
 }
 
-function closePopup(){
-	altertWindow.style.display="none";
-	main.style.visibility="visible";
-	$("slot-info-section").style.display = "flex";
-	$("choose-ring").style.display = "block";
+function addEquipmentIntoSlot(slotButton) {
+    const slotIndex = state.selected.wheelSlot;
+    const equipmentId = state.selected.equipmentId;
+
+    if (!Number.isInteger(slotIndex) || !equipmentId) {
+        console.warn("Select a team slot and an item before equipping it.");
+        return;
+    }
+
+    const slotNumber = Number(slotButton.dataset.index);
+    if (![1, 2].includes(slotNumber)) return;
+
+    const yokaiData = yokaiDatabase[state.slots[slotIndex].yokaiId];
+    const item = getEquipmentRecord(equipmentId);
+    if (!yokaiData || !item || Number(yokaiData.EquipmentSlots) < slotNumber) return;
+
+    state.equipment[slotIndex][`slot${slotNumber}`] = equipmentId;
+    updateEquipmentButtons(yokaiData, state.equipment[slotIndex]);
 }
 
-function showPopup(){
-	altertWindow.style.display = "grid";
-	main.style.visibility = "hidden";
-	$("slot-info-section").style.display = "none";
-	$("choose-ring").style.display = "none";
+function clearEquipment() {
+    const slotIndex = state.selected.wheelSlot;
+    if (!Number.isInteger(slotIndex)) return;
+
+    state.equipment[slotIndex] = { slot1: null, slot2: null };
+    showSlotInfo();
 }
 
-document.addEventListener("DOMContentLoaded", function(){
-	const searchInput = $("search-input");
-	searchInput.addEventListener('search', () => {
-		filterItems(searchInput.value);
-	});
-	
-	showPage();
-	/* Deprecated
-	if (urlParams.get('team')){
-		loadTeamFromURL();
-	}
-	*/
-	setupSlotEventListeners();
+/* =========================================================
+   Stat input events and validation
+   ========================================================= */
+
+function validateAndStyleInputs(slotData = state.slots[state.selected.wheelSlot]) {
+    if (!slotData) return;
+
+    const ivs = slotData.ivs;
+    const nonHpIVs = [ivs.str, ivs.spr, ivs.def, ivs.spd];
+    const hpContribution = Math.floor(ivs.hp / 2);
+    const ivTotal = nonHpIVs.reduce((sum, value) => sum + Number(value || 0), hpContribution);
+    const ivValid = ivTotal === 40
+        && nonHpIVs.every(value => value >= 3 && value <= 16)
+        && hpContribution >= 3
+        && hpContribution <= 16;
+
+    document.querySelectorAll(".iv").forEach(input => {
+        input.style.color = ivValid ? "var(--side-buttons-color)" : "red";
+    });
+
+    const gymValues = Object.values(slotData.gym);
+    const gymTotal = gymValues.reduce((sum, value) => sum + Number(value || 0), 0);
+    const gymValid = gymTotal <= 5 && gymValues.every(value => value >= 0 && value <= 5);
+
+    document.querySelectorAll(".gym").forEach(input => {
+        input.style.color = gymValid ? "var(--side-buttons-color)" : "red";
+    });
+}
+
+function updateDisplay() {
+    const slotIndex = state.selected.wheelSlot;
+    if (!Number.isInteger(slotIndex)) return;
+
+    const slotData = state.slots[slotIndex];
+    const yokaiData = slotData?.yokaiId ? yokaiDatabase[slotData.yokaiId] : null;
+    if (!yokaiData) return;
+
+    const stats = getSlotStats(slotData, yokaiData);
+    const outputMap = {
+        "yokai-max-hp": stats.baseHp,
+        "yokai-strength": stats.baseStr,
+        "yokai-spirit": stats.baseSpr,
+        "yokai-defense": stats.baseDef,
+        "yokai-speed": stats.baseSpd
+    };
+
+    for (const [elementId, value] of Object.entries(outputMap)) {
+        $(elementId).textContent = Math.max(Math.floor(value), 1);
+    }
+}
+
+function setupSlotEventListeners() {
+    $("yokai-level").addEventListener("input", event => {
+        const slotData = state.slots[state.selected.wheelSlot];
+        if (!slotData) return;
+        slotData.level = Number.parseInt(event.currentTarget.value, 10) || 60;
+        updateDisplay();
+    });
+
+    $("yokai-attitude").addEventListener("change", event => {
+        const slotData = state.slots[state.selected.wheelSlot];
+        if (!slotData) return;
+        slotData.attitude = Number.parseInt(event.currentTarget.value, 10) || 0;
+        updateDisplay();
+    });
+
+    document.querySelectorAll(".iv").forEach(input => {
+        input.addEventListener("input", event => {
+            const slotData = state.slots[state.selected.wheelSlot];
+            if (!slotData) return;
+            const stat = event.currentTarget.id.replace("iv-", "");
+            if (!(stat in slotData.ivs)) return;
+            slotData.ivs[stat] = Number.parseInt(event.currentTarget.value, 10) || 0;
+            validateAndStyleInputs(slotData);
+            updateDisplay();
+        });
+    });
+
+    document.querySelectorAll(".gym").forEach(input => {
+        input.addEventListener("input", event => {
+            const slotData = state.slots[state.selected.wheelSlot];
+            if (!slotData) return;
+            const stat = event.currentTarget.id.replace("gym-", "");
+            if (!(stat in slotData.gym)) return;
+            slotData.gym[stat] = Number.parseInt(event.currentTarget.value, 10) || 0;
+            validateAndStyleInputs(slotData);
+            updateDisplay();
+        });
+    });
+
+    $("equipment-button").addEventListener("click", showEquipmentPage);
+    $("soulgem-button").addEventListener("click", showSoulgemPage);
+    $("yokai-button").addEventListener("click", showPage);
+
+    const searchInput = $("search-input");
+    searchInput.addEventListener("input", () => filterItemList(searchInput.value));
+
+    alertWindow.addEventListener("click", event => {
+        if (event.target === alertWindow) closePopup();
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !alertWindow.hidden) closePopup();
+    });
+}
+
+function filterItemList(searchTerm = "") {
+    const terms = searchTerm.trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+    document.querySelectorAll("#item-list > *").forEach(item => {
+        const searchableText = [
+            item.textContent,
+            item.getAttribute("ItemName"),
+            item.getAttribute("rank-value"),
+            item.getAttribute("tribe-value"),
+            item.getAttribute("alliance-value"),
+            item.getAttribute("rarity-value"),
+            item.getAttribute("classic-value")
+        ].filter(Boolean).join(" ").toLowerCase();
+
+        item.hidden = !terms.every(term => searchableText.includes(term));
+    });
+}
+
+/* =========================================================
+   Equipment and Soul Gem lists
+   ========================================================= */
+
+function createItemListRow({ key, item, description = "", extraElements = [] }) {
+    const row = document.createElement("article");
+    row.className = "item-list__item";
+    row.dataset.itemId = key;
+    row.setAttribute("ItemName", item.NounText || "");
+
+    const image = document.createElement("img");
+    image.src = item.ImageIcon
+        ? `Content/Graphics/ItemIcons/${item.ImageIcon}`
+        : getEquipmentIconPath(item);
+    image.alt = item.NounText || "Item";
+    image.addEventListener("click", () => selectEquipment(key));
+
+    const name = document.createElement("span");
+    name.className = "div-name";
+    name.textContent = item.NounText || "Unknown item";
+
+    const descriptionElement = document.createElement("span");
+    descriptionElement.className = "div-desc";
+    descriptionElement.textContent = String(description || "").replaceAll("\\n", "\n");
+
+    row.append(image, name, descriptionElement, ...extraElements);
+    return row;
+}
+
+function showEquipmentPage() {
+    const list = $("item-list");
+    const fragment = document.createDocumentFragment();
+
+    for (const [key, item] of Object.entries(equipmentDatabase)) {
+        const buffs = [
+            ["STR", item.STRBuff],
+            ["SPR", item.SPRBuff],
+            ["DEF", item.DEFBuff],
+            ["SPD", item.SPDBuff]
+        ]
+            .filter(([, value]) => Number(value) !== 0)
+            .map(([label, value]) => {
+                const element = document.createElement("span");
+                element.textContent = `${label}: ${value}`;
+                return element;
+            });
+
+        fragment.appendChild(createItemListRow({
+            key,
+            item,
+            description: item.DescText,
+            extraElements: buffs
+        }));
+    }
+
+    list.replaceChildren(fragment);
+    filterItemList($("search-input").value);
+}
+
+function showSoulgemPage() {
+    const list = $("item-list");
+    const fragment = document.createDocumentFragment();
+    const abilityDatabase = getAbilityDatabase();
+
+    for (const [key, item] of Object.entries(soulgemDatabase)) {
+        const ability = abilityDatabase[item.SoulEffect?.SkillID];
+        const effect = ability?.EffectData?.[0];
+        const description = `${item.DescText || ""}${setBuffText(effect)}`;
+
+        fragment.appendChild(createItemListRow({
+            key,
+            item,
+            description: description
+        }));
+    }
+
+    list.replaceChildren(fragment);
+    filterItemList($("search-input").value);
+}
+
+/* =========================================================
+   Yo-kai list (uses shared SiteUI helper)
+   ========================================================= */
+
+function showPage() {
+    const list = $("item-list");
+    const entries = Object.entries(yokaiDatabase)
+        .filter(([, yokai]) => yokai.InMedallium === 1 && yokai.LegalAlliances !== 0)
+        .sort(([, first], [, second]) => first.MedalliumOffset - second.MedalliumOffset);
+
+    const fragment = SiteUI.createYokaiList(entries, {
+        className: "item-list__item",
+        include: {
+            number: true,
+            medal: true,
+            name: true,
+            rank: true,
+            tribe: true,
+            alliance: true,
+            stats: true
+        },
+        getStats: yokai => calculateStats({ yokaiData: yokai }),
+        onSelect: (_yokai, key) => selectYokai(key)
+    });
+
+    list.replaceChildren(fragment);
+    filterItemList($("search-input").value);
+}
+
+/* =========================================================
+   Popup
+   ========================================================= */
+
+function showPopup() {
+    alertWindow.hidden = false;
+    alertWindow.setAttribute("aria-hidden", "false");
+    document.body.classList.add("has-open-dialog");
+    $("alert-window__close-btn").focus();
+}
+
+function closePopup() {
+    alertWindow.hidden = true;
+    alertWindow.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("has-open-dialog");
+}
+
+/* =========================================================
+   Initialization
+   ========================================================= */
+
+document.addEventListener("DOMContentLoaded", () => {
+    setupSlotEventListeners();
+    showPage();
+    renderWheel();
+    recalculateRankCounter();
+
+    // Keep the interface in a neutral state until a team slot is selected.
+    $("slot-info-section").setAttribute("aria-live", "polite");
 });

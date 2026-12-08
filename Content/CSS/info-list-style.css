@@ -151,3 +151,38 @@ details {
     border: 2px solid black;
     padding: 0px 6px;
 }
+/* Shared Yo-kai card metadata (used by SiteUI.createYokaiListItem). */
+.yokai-list-item__badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.yokai-list-item__badge {
+    width: auto;
+    max-width: 36px;
+    height: 30px;
+    object-fit: contain;
+}
+
+.yokai-list-item__alliance {
+    width: auto;
+    height: 30px;
+    object-fit: contain;
+}
+
+.yokai-list-item__tag {
+    display: inline-block;
+    padding: 2px 6px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+}
+
+.yokai-list-item.is-selectable {
+    cursor: pointer;
+}
+
+.yokai-list-item.is-selectable:focus-visible {
+    outline: 2px solid var(--side-buttons-color);
+    outline-offset: 2px;
+}
